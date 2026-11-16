@@ -9,7 +9,7 @@ INFERENCE_PROFILE_ID = "us.amazon.nova-micro-v1:0"
 
 st.set_page_config(page_title="Enterprise AI Knowledge Assistant", page_icon="🤖")
 st.title("🤖 Enterprise AI Knowledge Assistant")
-st.caption("Amazon Bedrock | RAG | Streamlit — Local test only")
+st.caption("Powered by Amazon Bedrock & RAG | Deployed on Streamlit Cloud ☁️")
 st.info("Answers come from your existing Amazon Bedrock Knowledge Base.")
 
 if "messages" not in st.session_state:
