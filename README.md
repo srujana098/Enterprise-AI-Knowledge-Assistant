@@ -169,9 +169,6 @@ These are **placeholders**, not credentials. The relevance variable is optional;
 - Model usage incurs AWS costs; existing budget notifications are not a hard quota.
 - Potential future work: systematic evaluation with a labeled question set, more documents and versioning, structured feedback, improved observability, credential federation, and stronger access controls.
 
-## 11. Interview summary
-
-> “I built an Enterprise AI Knowledge Assistant using Amazon Bedrock and RAG. I uploaded AWS troubleshooting documents to an Amazon Bedrock Knowledge Base and created a Python Streamlit chatbot that retrieves relevant information, generates answers using Amazon Nova Micro, and displays document citations. I also configured IAM permissions, AWS monitoring, a billing alert, and private Streamlit Cloud deployment. I tested EC2, S3 and CloudWatch questions, plus an out-of-scope question to check how the app handles missing information.”
 
 ---
 
