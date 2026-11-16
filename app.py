@@ -98,3 +98,8 @@ if question:
                 st.error(f"AWS request failed: {code}. Check Bedrock permissions and model access.")
             except (BotoCoreError, KeyError) as error:
                 st.error(f"Unable to complete the AWS request: {type(error).__name__}.")
+
+
+
+   
+                   
