@@ -89,10 +89,10 @@ An AWS CloudWatch dashboard named `EnterpriseAI-Bedrock-Monitoring` was configur
 | `app.py` | Streamlit chat UI, Bedrock RAG calls, relevance screening and citations |
 | `requirements.txt` | Python dependencies |
 | `.gitignore` | Prevents local environments and common secret files from being committed |
-| `restricted_role_test.py` | A development smoke-test script for Bedrock RAG using an explicitly configured local AWS CLI profile |
+| `restricted_role_test.py` | A development RAG smoke-test script using a named local AWS CLI profile; it does not create or assume an IAM role |
 | `README.md` | Project documentation |
 
-The smoke-test script is **not** an automated CI pipeline. It requires the corresponding local AWS profile to exist before it can run.
+The smoke-test script is **not** an automated CI pipeline. It uses the local AWS CLI profile `bedrock-chatbot-test`; that profile must exist and have the required Bedrock permissions before the script can run. Its filename does not by itself prove the use of an IAM role.
 
 ## 6. Local development
 
@@ -173,11 +173,3 @@ These are **placeholders**, not credentials. The relevance variable is optional;
 ---
 
 **Note:** This is a portfolio learning project demonstrating cloud integration and responsible AWS usage. It is not an official AWS support product or a production-ready enterprise security platform.
-
-
-
-
-
-
-
-
