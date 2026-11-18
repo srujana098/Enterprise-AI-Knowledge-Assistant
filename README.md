@@ -170,6 +170,56 @@ These are **placeholders**, not credentials. The relevance variable is optional;
 - Potential future work: systematic evaluation with a labeled question set, more documents and versioning, structured feedback, improved observability, credential federation, and stronger access controls.
 
 
+## 11. Project screenshots
+
+The screenshots below document the **portfolio proof-of-concept implementation** and selected manual test results. They were curated from project evidence and sanitized before upload. They represent historical captures—not a live audit of current AWS settings. The application and AWS resources are not modified by these screenshots.
+
+### Amazon Bedrock Knowledge Base and RAG
+
+| Knowledge Base configuration | Knowledge Base data source sync |
+| --- | --- |
+| ![Amazon Bedrock Knowledge Base overview](screenshots/03-bedrock-knowledge-base-overview.webp) | ![Bedrock data source synchronization](screenshots/04-bedrock-data-source-sync.webp) |
+
+| Document indexing | Retrieval and generation test |
+| --- | --- |
+| ![Indexed support documents](screenshots/07-bedrock-indexed-document-list.webp) | ![Bedrock RAG test response](screenshots/11-bedrock-rag-test-response.webp) |
+
+Additional evidence: [Knowledge Base ready](screenshots/06-bedrock-knowledge-base-ready.webp) · [Knowledge Base test query](screenshots/08-bedrock-knowledge-base-test-query.webp) · [Nova Micro generated answer](screenshots/12-bedrock-nova-micro-generated-answer.webp)
+
+### Streamlit deployment and functional testing
+
+| EC2 troubleshooting answer | Source citation excerpts |
+| --- | --- |
+| ![Streamlit EC2 troubleshooting answer](screenshots/13-streamlit-ec2-troubleshooting-answer.webp) | ![Streamlit cited source excerpts](screenshots/14-streamlit-citation-source-excerpts.webp) |
+
+| CloudWatch alarm test | Supporting source documents |
+| --- | --- |
+| ![Streamlit CloudWatch test answer](screenshots/18-streamlit-cloudwatch-test-answer.webp) | ![Streamlit supporting documents](screenshots/22-streamlit-supporting-documents.webp) |
+
+Additional evidence: [Streamlit deployment configuration](screenshots/17-streamlit-deployment-configuration.webp) · [Private sharing control](screenshots/19-streamlit-private-sharing-disabled-public-access.webp)
+
+### AWS monitoring and cost awareness
+
+| CloudWatch monitoring dashboard | CloudWatch invocation logs |
+| --- | --- |
+| ![CloudWatch Bedrock monitoring dashboard](screenshots/10-cloudwatch-bedrock-dashboard.webp) | ![Bedrock invocation log events](screenshots/09-cloudwatch-invocation-log-events.webp) |
+
+| AWS budget | Budget notification configuration |
+| --- | --- |
+| ![AWS budget overview](screenshots/20-aws-budget-overview.webp) | ![AWS budget alert configuration](screenshots/21-aws-budget-alert-configuration.webp) |
+
+Additional evidence: [Nova Micro invocation metrics](screenshots/01-cloudwatch-nova-micro-invocations.webp) · [Nova Micro latency metrics](screenshots/02-cloudwatch-nova-micro-latency.webp) · [Initial monitoring dashboard](screenshots/05-cloudwatch-monitoring-dashboard-initial.webp)
+
+### GitHub and portfolio documentation
+
+| Repository files | README architecture |
+| --- | --- |
+| ![GitHub repository file structure](screenshots/15-github-repository-files.webp) | ![GitHub README architecture documentation](screenshots/16-github-readme-architecture-documentation.webp) |
+
+For the complete list of curated captures, see the [screenshot index](screenshots/SCREENSHOT_INDEX.md).
+
+**Privacy:** Do not upload raw unreviewed console screenshots or credential-bearing images. The screenshot gallery does not replace AWS-side security verification or independent application testing.
+
 ---
 
 **Note:** This is a portfolio learning project demonstrating cloud integration and responsible AWS usage. It is not an official AWS support product or a production-ready enterprise security platform.
