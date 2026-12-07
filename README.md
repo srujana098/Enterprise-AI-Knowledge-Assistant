@@ -40,7 +40,7 @@ The assistant is **read-only**: it suggests troubleshooting steps from documents
 ```mermaid
 flowchart TD
     User[Authorized viewer] --> UI[Private Streamlit Cloud app]
-    Repo[Private GitHub repository] -->|Code updates| UI
+    Repo[Public source repository] -->|Code updates| UI
     UI --> SDK[Boto3 AWS SDK]
     SDK -->|Retrieve: relevance pre-check| KB[Amazon Bedrock Knowledge Base]
     Docs[Amazon S3: sample support documents] -->|Data source / indexing| KB
@@ -74,7 +74,7 @@ flowchart TD
 | Generation | Amazon Bedrock / Amazon Nova Micro 1.0 | Generates responses using retrieved context |
 | Identity and access | AWS IAM | Deployment user and restricted custom policy |
 | Monitoring | Amazon CloudWatch | AWS-side Bedrock metrics/dashboard and invocation logging |
-| Code and version control | GitHub | Private source repository, tracked updates |
+| Code and version control | GitHub | Public source repository, tracked updates |
 | Hosting | Streamlit Community Cloud | Runs the deployed app |
 | Cost awareness | AWS Budgets | Email notifications when configured thresholds are exceeded |
 
