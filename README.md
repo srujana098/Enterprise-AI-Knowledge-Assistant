@@ -8,6 +8,19 @@
 >
 > This is a private demo, not an unrestricted public service. Access must be granted by the owner.
 
+## Engineering results at a glance
+
+| Area | Documented result |
+| --- | --- |
+| Knowledge retrieval | Three original sample documents indexed in Amazon Bedrock Knowledge Bases |
+| Functional validation | EC2, S3 and CloudWatch questions tested; out-of-scope query refusal retested |
+| Deployment | Streamlit proof of concept with private sharing |
+| Security and observability | Dedicated deployment identity, CloudWatch monitoring and budget notification |
+
+[Architecture](#3-architecture) · [Validation results](#9-validation-results) · [Security design](#8-security-design) · [Evidence gallery](#11-project-screenshots)
+
+These are historical implementation results; current service availability and production security have not been independently certified.
+
 ## 1. Project overview
 
 Cloud support engineers often search multiple troubleshooting documents to resolve incidents. This project demonstrates how a conversational assistant can retrieve relevant passages from a small, curated set of AWS support documents, generate an answer using an Amazon Bedrock foundation model, and display the supporting document excerpts.
@@ -139,7 +152,7 @@ These are **placeholders**, not credentials. The relevance variable is optional;
 - The custom managed policy `EnterpriseAIStreamlitBedrockAccess` grants the Bedrock permissions required by the current application, including retrieval, generation, model invocation and inference-profile lookup.
 - The policy is **narrower than administrator access**, but this project does **not** claim formally proven least privilege; Bedrock and IAM resource constraints should be audited before any production use.
 - Credentials are stored outside the repository in the Streamlit Secrets service. An exposed development key was replaced, and its old inactive key removed.
-- The GitHub repository and the deployed Streamlit app are private at the time of testing. **Private access is a platform sharing control**, not a custom application authentication system.
+- The source repository is now public; the hosted Streamlit application was configured for private sharing during testing. **Private access is a platform sharing control**, not a custom application authentication system.
 - A verified email recipient is configured for the existing `$1` AWS budget, with an early **actual cost > $0.01** alert.
 - **Budget alerts do not stop AWS spending**. AWS usage can incur charges even when a budget or alert exists.
 
