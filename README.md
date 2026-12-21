@@ -4,7 +4,7 @@
 
 Built with Amazon Bedrock, Amazon S3, RAG, IAM, Python and Streamlit.
 
-> **Status:** The original chatbot works as a small learning project. The secure development version has been built and passed its local tests, including verification of the actual private settings, on `security-upgrade`. The live chatbot on `main` is still unchanged.
+> **Status:** The original chatbot works as a small learning project. The secure development version has passed its local tests and all nine real AWS tests using the proposed restricted policy on `security-upgrade`. The live chatbot on `main` is still unchanged.
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (the owner must invite you first) | [Security upgrade progress](docs/security-upgrade-progress.md) | [All project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
@@ -107,7 +107,7 @@ We are building these protections on a separate branch. The live app and its IAM
 | Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Live app connection pending. |
 | Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. App integration pending. |
 
-Next, connect all five protections to the chatbot. Check questions before displaying them, trust only verified documents, and check answers before showing them. The live app still uses its original code. The private app configuration and restricted candidate permissions were prepared in AWS. The development version has these checks. All 36 local simulated tests passed again in CloudShell using the actual verified private settings. Next we test real AWS requests with a temporary role that has only the proposed permissions. The live app still does not use the new checks; deployment and full application tests are pending.
+Next, connect all five protections to the chatbot. Check questions before displaying them, trust only verified documents, and check answers before showing them. The live app still uses its original code. The private app configuration and restricted candidate permissions were prepared in AWS. The development version has these checks. All 36 local simulated tests passed again in CloudShell using the actual verified private settings. All nine real AWS tests also passed using a temporary role with only the proposed permissions. The three normal support questions worked, the prompt override and fake access key were blocked before retrieval, the fake email was masked, the unrelated question was declined, and two forbidden S3 read operations were denied. The temporary role was removed. The live app still does not use these new checks; controlled deployment and hosted application tests are pending.
 
 **Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Live application privacy tests are still pending.
 
