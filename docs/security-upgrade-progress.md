@@ -119,8 +119,28 @@ The script `security/publish-dlp-version.py` checks the draft configuration, cre
 
 The owner created version 2 using the release script. It reached READY. All eight tests passed again on the numbered version. The prompt attack filter, six configured sensitive data types and one access key pattern were verified. Version 1 and the live chatbot remain unchanged.
 
-### Logging review (pending)
+### Logging review (read-only audit passed; change pending)
 
 The text logging configuration is still enabled. The read-only script `security/review-invocation-logging.py` saves a private backup of the current configuration in CloudShell and checks retention, stored log size, encryption configuration and existing log-related monitoring. It does not read prompts, answers or other log records. It does not change the regional logging setting, delete records or change the retention period.
 
 The owner must confirm whether other Bedrock workloads in this account and region rely on raw text logging before we disable it. Existing stored logs require a separate decision. Security event logging in the updated application will be tested in later stages.
+
+### Logging audit results (21 December 2026)
+
+The owner ran the review script. A private backup of the current settings was saved in CloudShell. No log events were read or changed.
+
+| Check | Result |
+| --- | --- |
+| Text data logging | Enabled |
+| Audio, embedding, image and video data logging | Disabled |
+| CloudWatch Logs destination | Configured |
+| Direct or large-data S3 logging destination | Not configured |
+| Existing log retention | 14 days |
+| Reported stored bytes at audit time | 0 |
+| Customer KMS key | Not configured (CloudWatch Logs encrypts data at rest by default) |
+| Log metric filters | 0 |
+| Log subscription filters | 0 |
+| Existing dashboard log-query widgets | 1 |
+| Existing dashboard metric widgets | 0 |
+
+The current dashboard uses a log-query widget. Disabling regional raw text logging may affect this widget and any other applications that need these logs. We will preserve the dashboard and existing records until the owner approves changes. The replacement monitoring plan will use privacy-safe metrics or structured security events rather than raw prompts and responses. The audit does not establish whether other workloads depend on the configuration.
