@@ -37,9 +37,9 @@ We will also automate tests, review costs and write simple documentation. Each s
 
 ## Status
 
-Stage 0 passed. Stage 1 is in progress. No new security controls have been verified in the live app yet.
+Stage 0 passed. Stage 1 component checks passed; application integration is pending. Stage 2 is in progress. The live app has not been changed.
 
-## Stage 1: Bedrock Guardrails — in progress
+## Stage 1: Bedrock Guardrails — component verified
 
 We created a draft guardrail that checks text prompts for attempts to override AI instructions. It uses the Classic tier and a high-strength prompt attack filter. The live chatbot has not been changed.
 
@@ -53,4 +53,10 @@ We created a draft guardrail that checks text prompts for attempts to override A
 
 The owner ran the repeatable test script in AWS CloudShell. The guardrail was READY, all three expected actions matched, and there were zero failed tests. This is a small component test, not proof against every attack.
 
-Next: create a numbered version, verify it with the same tests, and integrate it in the application after IAM permissions and sensitive data protections are ready.
+### Numbered version test results (21 December 2026)
+
+Version 1 was created and was READY. Both normal questions were allowed and the harmless override test was blocked. All three tests passed. The live application is still unchanged. We will integrate a tested numbered version after IAM and data protection work is ready.
+
+## Stage 2: IAM least privilege — in progress
+
+We will review the existing app policy, compare it with the APIs the app needs, and validate any proposed change before applying it. We will keep a safe rollback path.
