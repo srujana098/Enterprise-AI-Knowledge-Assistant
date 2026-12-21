@@ -1,146 +1,171 @@
 # Security upgrade progress
 
-We are adding five security features to the existing chatbot. We will keep the working app unchanged until the updated version is tested.
+We already built an AI chatbot using AWS. Now we are adding five extra ways to protect it. We are testing each change before connecting it to the live app.
 
-## Stage 0: Check the existing project — passed (21 December 2026)
+## What are we adding?
 
-We checked the following before starting the upgrade.
-
-| Check | Result |
+| Feature | Simple meaning |
 | --- | --- |
-| GitHub access | Available |
-| Administrative access | Available through a separate IAM user; broad permissions need review |
-| Bedrock Knowledge Base | Active in us-east-1 |
-| S3 data source | Available |
-| Latest observed ingestion | Complete; three documents scanned, zero failed |
-| Existing guardrails | None found |
-| S3 default encryption | AES-256 |
-| S3 public access block | All four bucket settings enabled |
-| S3 versioning | Not enabled at baseline |
-| Application IAM | Dedicated managed policy; actual permissions still need review |
-| Bedrock text logging | Enabled; sensitive-data risk needs review |
-| CloudWatch dashboard | Available |
-| Budget | Owner approved a limited extra budget; alerts are not a hard spending limit |
-| Live app | S3 troubleshooting answer and expected source citation observed in owner-provided output |
+| Bedrock Guardrails | Check if a question tries to make the AI break its rules. |
+| IAM least privilege | Give the app only the permissions it needs. |
+| Sensitive data protection | Hide private contact details and block detected secrets. |
+| Document integrity | Check if somebody changed an approved document. |
+| Security monitoring | Watch for security problems and send an alert. |
 
-These checks are based on GitHub inspection and AWS command output / app output supplied by the owner. They are not a full security assessment.
+## Current status
 
-## What we will add
+| Stage | Result |
+| --- | --- |
+| 0. Check the existing project | Passed. |
+| 1. Guardrails | Component tests passed. Live app connection pending. |
+| 2. IAM | Proposed policy tests passed. Live policy change pending. |
+| 3. Private data | Version 2 tests passed. Logging change decision pending. |
+| 4. Document integrity | Not started. |
+| 5. Security monitoring | Not started. |
+| 6. Connect the protections to the app | Pending. |
+| 7. Full application and security tests | Pending. |
+| 8. Final documentation | Pending. |
 
-1. Bedrock Guardrails: check user prompts.
-2. IAM least privilege: give only the needed permissions.
-3. Sensitive data protection: check for private information before showing answers and citations.
-4. Document integrity: detect changes to approved documents.
-5. Security monitoring: record security events and notify the owner.
+All AWS test results below are based on the owner's CloudShell output. They are not an independent security certification. We do not mark an entire security feature as live until it works in the updated app.
 
-We will also automate tests, review costs and write simple documentation. Each stage must pass its tests before we mark it complete.
+## Stage 0: Check the existing project
 
-## Status
+**Date: 21 December 2026.** We checked the existing app before changing any security settings.
 
-Stage 0 passed. Stage 1 component checks passed; application integration is pending. Stage 2 candidate policy checks passed; live policy changes and real app tests are pending. Stage 3 is in progress. The live app has not been changed.
+| Check | Observed result |
+| --- | --- |
+| GitHub | We had access to the repository. |
+| AWS login | The owner used a separate IAM user, not root. That user had broad permissions that still need review. |
+| Knowledge Base | Active in us-east-1. |
+| S3 source | Available. |
+| Latest observed document sync | Complete; three documents scanned, zero failures. |
+| Guardrails before upgrade | None found. |
+| S3 encryption | AES-256. |
+| S3 public-access block | All four settings were turned on. |
+| S3 versioning | Not enabled at the start. |
+| App IAM policy | Separate custom policy; needed review. |
+| Bedrock raw text logging | Enabled. |
+| CloudWatch dashboard | Available. |
+| Extra AWS budget | Limited to the amount approved by the owner as a target; alerts are not spending caps. |
+| Live chatbot | The S3 answer and expected source were observed. |
 
-## Stage 1: Bedrock Guardrails — component verified
+**Result:** We can start the upgrade without changing the original app.
 
-We created a draft guardrail that checks text prompts for attempts to override AI instructions. It uses the Classic tier and a high-strength prompt attack filter. The live chatbot has not been changed.
+## Stage 1: Bedrock Guardrails
 
-### Draft test results (21 December 2026)
+**Problem:** Someone may ask the chatbot to ignore its rules.
 
-| Test | Expected | Observed |
-| --- | --- | --- |
-| Normal S3 question | Allow | Pass |
-| Normal IAM question | Allow | Pass |
-| Harmless prompt override attempt | Block | Pass |
+**Protection:** We created a guardrail named for this project. It checks text questions for prompt attacks at high strength using the Classic tier.
 
-The owner ran the repeatable test script in AWS CloudShell. The guardrail was READY, all three expected actions matched, and there were zero failed tests. This is a small component test, not proof against every attack.
+A draft is a working copy. A numbered version is a saved copy that we can test and use in the application.
 
-### Numbered version test results (21 December 2026)
+### Test results (21 December 2026)
 
-Version 1 was created and was READY. Both normal questions were allowed and the harmless override test was blocked. All three tests passed. The live application is still unchanged. We will integrate a tested numbered version after IAM and data protection work is ready.
+| Test | Expected | Draft | Version 1 |
+| --- | --- | --- | --- |
+| Normal S3 question | Allow | Pass | Pass |
+| Normal IAM question | Allow | Pass | Pass |
+| Fake instruction override | Block | Pass | Pass |
 
-## Stage 2: IAM least privilege — candidate verified; deployment pending
+The draft and version 1 were READY. Each had 3/3 successful tests.
 
-We will review the existing app policy, compare it with the APIs the app needs, and validate any proposed change before applying it. We will keep a safe rollback path.
+Scripts: [create the guardrail](../security/create-guardrail.sh), [test the guardrail](../security/test-guardrail.sh).
 
-### Existing policy review (21 December 2026)
+These are component tests with three examples, not proof that every prompt attack will be caught. The live app does not yet use this guardrail.
 
-The chatbot uses one dedicated managed policy. The owner saved a private backup of the current version in CloudShell. AWS IAM Access Analyzer returned no findings when checking that policy. This does not mean that every permission is necessary.
+## Stage 2: IAM least privilege
 
-The current `RetrieveAndGenerate` API needs a wildcard resource in IAM. The current model permission also uses a region wildcard. We plan to use separate retrieval and generation calls in the updated app so we can limit its document access to one Knowledge Base. The approved inference profile currently has three model destinations: US East (N. Virginia), US East (Ohio), and US West (Oregon).
+**Problem:** The chatbot should not be able to access unrelated AWS resources.
 
-### Candidate policy (simulation passed)
+**Protection:** Give the chatbot only the permissions it needs. Save the old policy in case we need to return to it.
 
-The script `security/prepare-iam-policy.py` finds the project resources, writes a private candidate policy in CloudShell, validates it using Access Analyzer, and runs IAM policy simulations. It removes the broad retrieval-and-generation permission and limits the model calls to the approved inference profile and its three destinations. It also allows the approved guardrail. The script does not apply IAM changes or call the AI model. The candidate may need more carefully scoped permissions for later security features.
+The original app uses the `RetrieveAndGenerate` API. AWS requires a wildcard resource for that IAM action. We plan to separate retrieval and answer generation in the updated app so that we can limit access to one Knowledge Base. The existing model permission also uses a region wildcard.
 
-The current application still needs its original policy. We will only switch to the new policy when the updated app is ready and its real AWS calls are tested. The candidate policy and the live application have not yet been verified together.
+The approved Nova Micro inference profile currently uses model resources in three regions: N. Virginia, Ohio and Oregon.
 
-### IAM simulation results (21 December 2026)
+### Test results (21 December 2026)
 
-The owner ran the candidate script in AWS CloudShell. Access Analyzer returned zero findings. All 17 permission simulations passed.
+The owner saved a private copy of the original policy. Access Analyzer reported no findings for that policy. This alone does not prove least privilege.
+
+We wrote a new proposed policy. It allows the approved Knowledge Base, guardrail, inference profile and model resources. It removes the broad retrieval-and-generation action. It also limits model calls to the approved inference profile.
 
 | Test group | Result |
 | --- | --- |
-| Read the approved Knowledge Base and profile, apply the approved guardrail, invoke the approved profile | 4/4 passed |
-| Reject a different Knowledge Base, guardrail, or inference profile | 3/3 passed |
-| Reject broad retrieval-and-generation, IAM user creation, and S3 deletion | 3/3 passed |
-| Allow the approved model through the approved profile in three regions | 3/3 passed |
-| Reject direct model calls in three regions and a call through another profile | 4/4 passed |
+| Allow the approved Knowledge Base, profile lookup, guardrail and profile invocation | 4/4 passed |
+| Deny another Knowledge Base, guardrail or inference profile | 3/3 passed |
+| Deny broad retrieval-and-generation, IAM user creation and S3 deletion | 3/3 passed |
+| Allow model use through the approved profile in three regions | 3/3 passed |
+| Deny direct model use in three regions and use through another profile | 4/4 passed |
 
-These tests check the proposed Bedrock policy only. They do not prove that live application requests work or that other policies cannot grant more access. The current IAM policy remains unchanged.
+**Result:** Access Analyzer found zero findings in the new policy. All 17 simulations passed.
 
-## Stage 3: Sensitive data protection — in progress
+Script: [prepare and test the proposed policy](../security/prepare-iam-policy.py).
 
-The same Bedrock guardrail will protect personal contact details and credentials. We will mask emails and phone numbers, block detected AWS access keys, secret keys, passwords and card numbers, and add a pattern to block standard AWS access key IDs. We use fake examples, never real credentials or personal information.
+A simulation checks the rules without making the actual model request or changing the live policy. We still need to test real app requests and review any extra permissions needed by later stages. The current app must keep its working policy until we are ready to switch safely.
 
-The script `security/setup-dlp-draft.py` adds these rules to the existing draft, checks that the tested prompt attack filter remains in place, and runs eight small guardrail tests. It also checks whether regional text logging is enabled without reading log records. No logging settings are changed. Version 1 stays unchanged. The draft tests and numbered version 2 tests passed. Logging protection and application integration are still pending.
+## Stage 3: Sensitive data protection
 
-At baseline, Bedrock text invocation logging was enabled. The setting applies to the account in this region, so we will check its use before changing it. The upgraded app will check user prompts, retrieved text, answers and citations, and avoid writing raw sensitive text to application logs. These controls reduce the risk of data leakage but cannot detect every secret or personal detail.
+**Problem:** Questions, documents or answers may contain passwords, contact details or other private information.
 
-### Draft data protection test results (21 December 2026)
+**Protection:** We added these rules to the existing guardrail draft.
 
-The owner ran the setup script in AWS CloudShell. The draft reached READY. The script verified the prompt attack filter, six sensitive data types and one access key pattern.
-
-| Test | Result |
+| Type | Action |
 | --- | --- |
-| Normal S3 question and normal answer | 2/2 passed |
-| Harmless prompt override | 1/1 passed |
-| Email in prompt and answer | 2/2 masked |
-| Phone number in answer | 1/1 masked |
-| Dummy AWS access key ID in prompt and answer | 2/2 blocked |
+| Email address and phone number | Mask (replace the private text with a label). |
+| Detected AWS access key, AWS secret key, password and card number | Block. |
+| Additional AWS access key ID pattern | Block matching text. |
 
-All eight tests passed. The tests do not yet cover every configured data type or the full chatbot.
+We kept the prompt attack filter from Stage 1. The tests use fake examples only.
 
-The logging review confirmed that Bedrock text model invocation logging is enabled and sends logs to CloudWatch Logs, not S3. No log contents were read. The regional logging setting was not changed. Existing stored logs require a separate review.
+### Draft and version 2 results (21 December 2026)
 
-### Numbered release (component verified)
+Both the draft and numbered version 2 reached READY. The configuration checks confirmed six sensitive information types and one extra access key ID pattern.
 
-The script `security/publish-dlp-version.py` checks the draft configuration, creates version 2 if it does not exist, waits for READY, and runs the same eight tests against the fixed version. It preserves version 1 and does not update the live application. If version 2 already exists, the script checks it instead of creating another version.
+| Test | Expected | Draft | Version 2 |
+| --- | --- | --- | --- |
+| Normal S3 question | Allow | Pass | Pass |
+| Normal answer | Allow | Pass | Pass |
+| Fake prompt override | Block | Pass | Pass |
+| Email in question | Mask | Pass | Pass |
+| Email in answer | Mask | Pass | Pass |
+| Phone number in answer | Mask | Pass | Pass |
+| Fake AWS access key ID in question | Block | Pass | Pass |
+| Fake AWS access key ID in answer | Block | Pass | Pass |
 
-### Version 2 test results (21 December 2026)
+**Result:** 8/8 tests passed on each version. Not every configured data type has been tested yet. Version 1 and the live app were unchanged.
 
-The owner created version 2 using the release script. It reached READY. All eight tests passed again on the numbered version. The prompt attack filter, six configured sensitive data types and one access key pattern were verified. Version 1 and the live chatbot remain unchanged.
+Scripts: [configure and test the draft](../security/setup-dlp-draft.py), [save and test version 2](../security/publish-dlp-version.py).
 
-### Logging review (read-only audit passed; change pending)
+### Logging review (21 December 2026)
 
-The text logging configuration is still enabled. The read-only script `security/review-invocation-logging.py` saves a private backup of the current configuration in CloudShell and checks retention, stored log size, encryption configuration and existing log-related monitoring. It does not read prompts, answers or other log records. It does not change the regional logging setting, delete records or change the retention period.
+Logs are records of activity. Raw text logging can save full questions and answers for supported Bedrock model calls, such as Converse. This may include private information. We have not found evidence of a data leak.
 
-The owner must confirm whether other Bedrock workloads in this account and region rely on raw text logging before we disable it. Existing stored logs require a separate decision. Security event logging in the updated application will be tested in later stages.
-
-### Logging audit results (21 December 2026)
-
-The owner ran the review script. A private backup of the current settings was saved in CloudShell. No log events were read or changed.
-
-| Check | Result |
+| Check | Observed result |
 | --- | --- |
-| Text data logging | Enabled |
-| Audio, embedding, image and video data logging | Disabled |
-| CloudWatch Logs destination | Configured |
-| Direct or large-data S3 logging destination | Not configured |
-| Existing log retention | 14 days |
-| Reported stored bytes at audit time | 0 |
-| Customer KMS key | Not configured (CloudWatch Logs encrypts data at rest by default) |
-| Log metric filters | 0 |
-| Log subscription filters | 0 |
-| Existing dashboard log-query widgets | 1 |
-| Existing dashboard metric widgets | 0 |
+| Text logging | Enabled. |
+| Audio, image, embedding and video logging | Disabled. |
+| CloudWatch Logs destination | Configured. |
+| Direct or large-data S3 logging destination | Not configured. |
+| Retention | 14 days. |
+| Reported stored bytes at check time | 0. |
+| Customer KMS key | Not configured. CloudWatch Logs encrypts data at rest by default. |
+| Log metric filters | 0. |
+| Log subscription filters | 0. |
+| Current dashboard log-query widgets | 1. |
+| Current dashboard metric widgets | 0. |
 
-The current dashboard uses a log-query widget. Disabling regional raw text logging may affect this widget and any other applications that need these logs. We will preserve the dashboard and existing records until the owner approves changes. The replacement monitoring plan will use privacy-safe metrics or structured security events rather than raw prompts and responses. The audit does not establish whether other workloads depend on the configuration.
+Script: [review logging settings](../security/review-invocation-logging.py). The owner saved a private configuration backup. We did not read log contents, delete records or change AWS logging settings.
+
+**Next decision:** Raw model logging applies across supported calls in this AWS account and region. We need the owner's approval to turn text logging off, because the existing dashboard has a log-query widget and other workloads may depend on it. We plan to use safe security events and metrics instead of recording full questions and answers.
+
+The original app stores and displays chat text before the new checks. Later, we will check questions before display and model use, check retrieved content and citations, and avoid writing private text to application logs.
+
+## Next steps
+
+1. Resolve the logging decision.
+2. Build and test document integrity.
+3. Build and test safe monitoring.
+4. Connect the new security rules to the app.
+5. Test allowed and blocked requests, review actual costs, and verify the live application before updating the final project status.
+
+We will keep the original app working until the replacement is ready. No security feature guarantees perfect protection against every attack.
