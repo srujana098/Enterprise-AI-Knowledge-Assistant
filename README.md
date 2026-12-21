@@ -105,9 +105,9 @@ We are building these protections on a separate branch. The live app and its IAM
 | IAM least privilege | Give the app only the access it needs. | Proposed policy: 17/17 simulations passed; not applied. |
 | Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Live app connection pending. |
 | Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Live app connection pending. |
-| Security monitoring | Record security events and send alerts. | Monitor installed; manual tests and first hourly security check passed in AWS. Email alerts still need to be enabled and tested. |
+| Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. App integration pending. |
 
-The new application design will check questions, document content, answers and displayed sources. These are planned application checks, not features of the live version yet.
+Next, connect all five protections to the chatbot. Check questions before displaying them, trust only verified documents, and check answers before showing them. The live app still uses its original code. The new app configuration and restricted permissions are being prepared privately. These are planned application checks, not features of the live version yet.
 
 **Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Live application privacy tests are still pending.
 
