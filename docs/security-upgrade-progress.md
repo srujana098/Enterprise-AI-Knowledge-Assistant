@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.2b final approval pending. The Stage 4.2c read-only AWS preview passed: the reviewed record and all three S3 document bytes match. No KMS key has been created.**
+**Current checkpoint: Stage 4.2c, approved key creation and signing. Stage 4.2b is complete: the separate Windows copies matched, the AWS preview passed, and the owner approved signing the exact reviewed record. Actual key creation and signature verification are pending.**
 
 Status words have a fixed meaning:
 
@@ -30,7 +30,7 @@ Status words have a fixed meaning:
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
-| 4. Document integrity | In progress: versioning enabled; reviewed copies match three separate Windows files. Final approval and signature pending. |
+| 4. Document integrity | In progress: versioning enabled, reviewed copies match separate Windows files, and signing approved. AWS key creation and signature verification pending. |
 | 5. Security monitoring | Not started. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
@@ -268,7 +268,7 @@ First we must check the actual source and its settings, without changing anythin
 - [x] Stage 4.1: Run the read-only [prerequisite audit](../security/review-integrity-prerequisites.py) in AWS and review its output.
 - [x] Stage 4.2 decision: Owner approved the signing method, one KMS signing key and its recurring cost.
 - [x] Stage 4.2a: Verify the source again, download a private unsigned review copy and enable S3 versioning without rewriting documents.
-- [ ] Stage 4.2b: Review the three copies against trusted originals; confirm the exact candidate fingerprint record before signing.
+- [x] Stage 4.2b: Review the three copies against trusted originals; confirm the exact candidate fingerprint record before signing.
 - [ ] Stage 4.2c: Create only one approved signing key; sign and verify the approved record; keep it and the trusted public key outside the source bucket.
 - [ ] Stage 4.3: Test verification on approved and deliberately changed test data without modifying the live source documents.
 
@@ -372,7 +372,7 @@ The owner searched the Windows Downloads, Documents and Desktop folders. PowerSh
 | S3 Access Denied | Match |
 | CloudWatch alarms | Match |
 
-The prerequisite comparison requested by the owner is now satisfied. The exact candidate manifest digest and the earlier four checksum checks are still the basis for signing. Final owner approval to sign is pending.
+The prerequisite comparison requested by the owner is now satisfied. The exact candidate manifest digest and the earlier four checksum checks are still the basis for signing. The owner subsequently approved signing.
 
 ### Stage 4.2c signing script prepared (not executed)
 
@@ -382,10 +382,14 @@ Only the approved update mode can create one single-region KMS customer-managed 
 
 The script writes a private marker before the non-idempotent CreateKey call, disables automatic retries for that call, and stops if a previous creation marker or the alias exists. If the process fails after creation is attempted, do not blindly retry or delete the marker; first reconcile the existing key and its charges. The key configuration, policy, tags and alias are checked before signing. The signature is checked locally with OpenSSL using the public key, and verified artifacts are kept separately from the S3 document source. The private signing key stays in AWS KMS.
 
-Local syntax and eight mocked cases passed, including preview, successful signing flow, changed manifest, changed review copy, changed source bytes, existing marker, existing alias and unexpected key policy. The mock signing flow used real local ECDSA cryptography and also rejected a modified message. This is not a real AWS KMS test. The actual AWS preview passed as recorded below. Owner approval, KMS key creation, signing and signature verification remain pending.
+Local syntax and eight mocked cases passed, including preview, successful signing flow, changed manifest, changed review copy, changed source bytes, existing marker, existing alias and unexpected key policy. The mock signing flow used real local ECDSA cryptography and also rejected a modified message. This is not a real AWS KMS test. The actual AWS preview passed as recorded below. The owner has approved signing. KMS key creation, signing and signature verification remain pending.
 
 #### Stage 4.2c real AWS preview (21 December 2026)
 
 The owner ran the signing script without the update flag. The candidate digest, three current S3 documents, private review copies and bucket protection checks all passed. Each document's current S3 bytes matched the reviewed copy. The script reported that no key was created and no signing request was made. This was a read-only preview, not an AWS signature test.
 
-Final owner approval to sign the exact reviewed record is still required before executing the paid key creation step.
+The owner subsequently confirmed approval to create one KMS signing key and sign the exact reviewed record.
+
+#### Final signing approval (21 December 2026)
+
+The owner explicitly approved proceeding after the separate Windows-file comparison and successful real AWS preview. Stage 4.2b is closed. The owner previously approved the recurring cost of one customer-managed signing key and applicable usage charges. The approved apply command can now be run once in CloudShell. If the script reports STOP or CloudShell disconnects after attempting creation, do not rerun blindly; inspect the existing key/marker first. No actual key creation or signature result is recorded yet.
