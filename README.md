@@ -105,7 +105,7 @@ We are building these protections on a separate branch. The live app and its IAM
 | IAM least privilege | Give the app only the access it needs. | Proposed policy: 17/17 simulations passed; not applied. |
 | Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Live app connection pending. |
 | Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Live app connection pending. |
-| Security monitoring | Record security events and send alerts. | AWS audit passed; low-cost monitor design approved. Private deployment plan must be checked before installation. |
+| Security monitoring | Record security events and send alerts. | AWS checked the plan and both permission policies. Installation and real monitor tests are pending. |
 
 The new application design will check questions, document content, answers and displayed sources. These are planned application checks, not features of the live version yet.
 
