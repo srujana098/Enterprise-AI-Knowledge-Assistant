@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 3.3, logging dependency review. Stage 4 has not started.**
+**Current checkpoint: Stage 3.3c, prepare and verify privacy-safe monitoring. Stage 4 has not started.**
 
 Status words have a fixed meaning:
 
@@ -175,14 +175,14 @@ The original app stores and displays chat text before the new checks. Later, we 
 - [x] Stage 3.1: Draft rules configured and 8/8 tests passed.
 - [x] Stage 3.2: Version 2 READY and 8/8 tests passed.
 - [x] Stage 3.3a: Read-only logging configuration audit and private backup.
-- [ ] Stage 3.3b: Check possible other dashboard and Bedrock workload dependencies.
+- [x] Stage 3.3b: Check possible other dashboard and Bedrock workload dependencies.
 - [ ] Stage 3.3c: Prepare and verify a privacy-safe monitoring replacement, then agree on the regional logging change with the owner.
 - [ ] Stage 3.3d: Apply the approved change and verify logging configuration, without deleting existing records.
 - [ ] Stage 3.4: Add standalone tests for the configured data types not yet individually exercised (AWS secret key, password, card number, and remaining input/output paths). Use fake examples only.
 
 The added test coverage is needed because successful tests for one data type do not prove that another type is blocked or masked. The owner will not be asked to make a technical decision without a clear recommendation and impact summary.
 
-Next script: [check logging dependencies](../security/check-logging-dependencies.py). It lists the account's CloudWatch dashboards, checks possible references to the configured log group, checks other regional Knowledge Bases, agents and flows, and counts recent invocation metric series. It keeps a private copy of the project dashboard. It does not call the model, read log records, or change AWS settings. The code passed a local syntax check and a mocked dependency test. Real AWS output is still needed. Dashboard and metric checks cannot prove that no other workload depends on logging.
+Dependency review script: [check logging dependencies](../security/check-logging-dependencies.py). It lists the account's CloudWatch dashboards, checks possible references to the configured log group, checks other regional Knowledge Bases, agents and flows, and counts recent invocation metric series. It keeps a private copy of the project dashboard. It does not call the model, read log records, or change AWS settings. The code passed a local syntax check and a mocked dependency test. The owner ran the script successfully in AWS. Dashboard and metric checks cannot prove that no other workload depends on logging.
 
 ## Remaining roadmap
 
@@ -195,3 +195,28 @@ Next script: [check logging dependencies](../security/check-logging-dependencies
 The original app source on main and security-upgrade was checked and found identical at this audit. The documentation and separate scripts are on security-upgrade; the live app is not yet using the new features.
 
 We will keep the original app working until the replacement is ready. No security feature guarantees perfect protection against every attack.
+
+### Stage 3.3b dependency review (21 December 2026)
+
+| Check | Observed |
+| --- | --- |
+| Number of dashboards in account | 2 |
+| Project log-query widgets referencing the configured log group | 1 |
+| Other dashboard log widgets referencing that group | 0 |
+| Other log widgets requiring manual review | 0 |
+| Project metric widgets | 0 |
+| Other Knowledge Bases in us-east-1 | 0 |
+| Bedrock agents and flows in us-east-1 | 0 each |
+| Log metric and subscription filters | 0 each |
+| Recent Bedrock invocation metric series | 6 (these are metric definitions, not six requests or six applications) |
+| Private project dashboard backup | Saved |
+
+No AWS logging settings or dashboards were changed by the audit. We found only the project's known dashboard dependency in the checks performed. Direct model calls from other applications may still exist; this is not a complete inventory of all workloads.
+
+### Stage 3.3c monitoring replacement (pending actual AWS test)
+
+The next script, [prepare safe dashboard](../security/prepare-safe-dashboard.py), checks historical AWS Bedrock request and latency data, and adds three widgets to the existing project dashboard only when run with `--apply`. The original log-query widget is kept. The script stops if the dashboard changed after backup or the required historical data is missing. It verifies the updated dashboard configuration after the change.
+
+The new widgets show region-wide request counts, latency, errors and throttles using AWS-provided metrics. They do not store questions or answers and do not claim to count only our chatbot's requests. Project-specific security events will be added in Stage 5 and integrated later. No new dashboard, custom metric, alarm or model invocation is created by the script. CloudWatch usage can still incur charges.
+
+Local syntax and mocked tests passed for preview, update, repeat, missing data and changed dashboard scenarios. Actual AWS metric data and update results are not yet verified. Raw text logging remains enabled.
