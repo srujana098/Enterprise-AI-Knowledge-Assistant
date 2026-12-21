@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.2b, content review performed; exact byte check and owner approval are pending. Stage 4.2a passed in AWS. S3 versioning is enabled and the unsigned candidate record is ready.**
+**Current checkpoint: Stage 4.2b, content review and exact byte checks passed; owner requests a comparison with independent originals before approval. Stage 4.2a passed in AWS. S3 versioning is enabled and the unsigned candidate record is ready.**
 
 Status words have a fixed meaning:
 
@@ -348,6 +348,12 @@ The owner must open the three review copies locally, compare them with trusted o
 
 The three sample documents displayed from the private review folder were checked for relevant AWS troubleshooting advice, obvious unsafe instructions, and visible secrets. They describe EC2 connectivity, S3 access errors and CloudWatch alarms. Their displayed byte counts match the three observed S3 object sizes. The advice is suitable for a short learning example, not a full AWS support runbook. No obvious hidden prompt override or credentials were found in the displayed text.
 
-The repository search did not locate an independent original copy. Matching displayed sizes and reviewing the text do not prove historical authorship or provenance. The next check compares SHA-256 digests of the reviewed text with the CloudShell review copies and checks the exact candidate-record digest. The owner must decide whether to approve this reviewed baseline if the separate originals are unavailable. The digest verification and approval are still pending; no signature or KMS resource was created. No private document text or account-specific digests were added to the public repository.
+The repository search did not locate an independent original copy. Matching displayed sizes and reviewing the text do not prove historical authorship or provenance. The next check compares SHA-256 digests of the reviewed text with the CloudShell review copies and checks the exact candidate-record digest. The owner must decide whether to approve this reviewed baseline if the separate originals are unavailable. The digest verification passed as recorded below. Owner approval is still pending; no signature or KMS resource was created. No private document text or account-specific digests were added to the public repository.
 
 AWS references: [EC2 status checks](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html), [S3 access-denied troubleshooting](https://docs.aws.amazon.com/AmazonS3/latest/userguide/troubleshoot-403-errors.html), [CloudWatch missing-data handling](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html).
+
+#### Exact-byte comparison (21 December 2026)
+
+The owner's CloudShell output confirmed all four SHA-256 checks passed: the EC2, S3 and CloudWatch review copies each matched the digest of the displayed and reviewed text, and the candidate fingerprint record matched its previously printed digest. This establishes consistency with the reviewed copy, not historical authenticity.
+
+The owner chose to compare with separately saved originals before approving the baseline. Stage 4.2b remains open, and signing is paused. No KMS key has been created.
