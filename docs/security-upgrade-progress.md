@@ -37,7 +37,7 @@ We will also automate tests, review costs and write simple documentation. Each s
 
 ## Status
 
-Stage 0 passed. Stage 1 component checks passed; application integration is pending. Stage 2 is in progress. The live app has not been changed.
+Stage 0 passed. Stage 1 component checks passed; application integration is pending. Stage 2 candidate policy checks passed; live policy changes and real app tests are pending. Stage 3 is in progress. The live app has not been changed.
 
 ## Stage 1: Bedrock Guardrails — component verified
 
@@ -57,7 +57,7 @@ The owner ran the repeatable test script in AWS CloudShell. The guardrail was RE
 
 Version 1 was created and was READY. Both normal questions were allowed and the harmless override test was blocked. All three tests passed. The live application is still unchanged. We will integrate a tested numbered version after IAM and data protection work is ready.
 
-## Stage 2: IAM least privilege — in progress
+## Stage 2: IAM least privilege — candidate verified; deployment pending
 
 We will review the existing app policy, compare it with the APIs the app needs, and validate any proposed change before applying it. We will keep a safe rollback path.
 
@@ -67,8 +67,30 @@ The chatbot uses one dedicated managed policy. The owner saved a private backup 
 
 The current `RetrieveAndGenerate` API needs a wildcard resource in IAM. The current model permission also uses a region wildcard. We plan to use separate retrieval and generation calls in the updated app so we can limit its document access to one Knowledge Base. The approved inference profile currently has three model destinations: US East (N. Virginia), US East (Ohio), and US West (Oregon).
 
-### Candidate policy (testing pending)
+### Candidate policy (simulation passed)
 
 The script `security/prepare-iam-policy.py` finds the project resources, writes a private candidate policy in CloudShell, validates it using Access Analyzer, and runs IAM policy simulations. It removes the broad retrieval-and-generation permission and limits the model calls to the approved inference profile and its three destinations. It also allows the approved guardrail. The script does not apply IAM changes or call the AI model. The candidate may need more carefully scoped permissions for later security features.
 
 The current application still needs its original policy. We will only switch to the new policy when the updated app is ready and its real AWS calls are tested. The candidate policy and the live application have not yet been verified together.
+
+### IAM simulation results (21 December 2026)
+
+The owner ran the candidate script in AWS CloudShell. Access Analyzer returned zero findings. All 17 permission simulations passed.
+
+| Test group | Result |
+| --- | --- |
+| Read the approved Knowledge Base and profile, apply the approved guardrail, invoke the approved profile | 4/4 passed |
+| Reject a different Knowledge Base, guardrail, or inference profile | 3/3 passed |
+| Reject broad retrieval-and-generation, IAM user creation, and S3 deletion | 3/3 passed |
+| Allow the approved model through the approved profile in three regions | 3/3 passed |
+| Reject direct model calls in three regions and a call through another profile | 4/4 passed |
+
+These tests check the proposed Bedrock policy only. They do not prove that live application requests work or that other policies cannot grant more access. The current IAM policy remains unchanged.
+
+## Stage 3: Sensitive data protection — in progress
+
+The same Bedrock guardrail will protect personal contact details and credentials. We will mask emails and phone numbers, block detected AWS access keys, secret keys, passwords and card numbers, and add a pattern to block standard AWS access key IDs. We use fake examples, never real credentials or personal information.
+
+The script `security/setup-dlp-draft.py` adds these rules to the existing draft, checks that the tested prompt attack filter remains in place, and runs eight small guardrail tests. It also checks whether regional text logging is enabled without reading log records. No logging settings are changed. Version 1 stays unchanged. The tests and numbered release are still pending.
+
+At baseline, Bedrock text invocation logging was enabled. The setting applies to the account in this region, so we will check its use before changing it. The upgraded app will check user prompts, retrieved text, answers and citations, and avoid writing raw sensitive text to application logs. These controls reduce the risk of data leakage but cannot detect every secret or personal detail.
