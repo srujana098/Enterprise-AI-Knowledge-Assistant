@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.2a, prepare the unsigned document review copy and enable approved S3 versioning. Stage 4.1 passed; the owner approved the signing-key design and cost. Actual AWS results for Stage 4.2a are pending.**
+**Current checkpoint: Stage 4.2b, owner review of the three documents before signing. Stage 4.2a passed in AWS. S3 versioning is enabled and the unsigned candidate record is ready.**
 
 Status words have a fixed meaning:
 
@@ -30,7 +30,7 @@ Status words have a fixed meaning:
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
-| 4. Document integrity | In progress: Stage 4.1 passed; signing design and cost approved; versioning and private review copy pending. |
+| 4. Document integrity | In progress: Stage 4.2a passed; S3 versioning enabled and unsigned review copies ready. Owner document review and signature pending. |
 | 5. Security monitoring | Not started. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
@@ -267,7 +267,7 @@ First we must check the actual source and its settings, without changing anythin
 
 - [x] Stage 4.1: Run the read-only [prerequisite audit](../security/review-integrity-prerequisites.py) in AWS and review its output.
 - [x] Stage 4.2 decision: Owner approved the signing method, one KMS signing key and its recurring cost.
-- [ ] Stage 4.2a: Verify the source again, download a private unsigned review copy and enable S3 versioning without rewriting documents.
+- [x] Stage 4.2a: Verify the source again, download a private unsigned review copy and enable S3 versioning without rewriting documents.
 - [ ] Stage 4.2b: Review the three copies against trusted originals; confirm the exact candidate fingerprint record before signing.
 - [ ] Stage 4.2c: Create only one approved signing key; sign and verify the approved record; keep it and the trusted public key outside the source bucket.
 - [ ] Stage 4.3: Test verification on approved and deliberately changed test data without modifying the live source documents.
@@ -310,7 +310,7 @@ A customer-managed KMS key costs $1 per month (prorated hourly), plus applicable
 
 References: [AWS KMS pricing](https://aws.amazon.com/kms/pricing/), [asymmetric KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/symmetric-asymmetric.html), [how S3 Versioning works](https://docs.aws.amazon.com/AmazonS3/latest/userguide/versioning-workflows.html).
 
-### Stage 4.2a: Prepare the document review and enable versioning (AWS run pending)
+### Stage 4.2a: Prepare the document review and enable versioning (verified)
 
 The [baseline preparation script](../security/prepare-integrity-baseline.py) has two modes. Preview checks the original project and creates no AWS resources or local copies. The approved update mode:
 
@@ -323,4 +323,23 @@ The current objects keep their original null version IDs. We do not rewrite the 
 
 The owner must compare the downloaded notes with the original trusted training documents before signing the candidate record. Do not upload the copies or record to GitHub or the Knowledge Base and do not share their contents in chat. If an original cannot be trusted or reviewed, do not sign it.
 
-The script passed local syntax and seven mocked scenarios: preview, apply, already enabled, changed document, missing document, existing signing alias and unsafe public-access configuration. These are not live AWS results; those are pending.
+The script passed local syntax and seven mocked scenarios: preview, apply, already enabled, changed document, missing document, existing signing alias and unsafe public-access configuration. These simulated tests are separate from the actual AWS results below.
+
+### Stage 4.2a actual AWS results (21 December 2026)
+
+| Check | Result |
+| --- | --- |
+| Preview | Passed |
+| Source names and sizes | Three expected documents verified |
+| Private review copies and SHA-256 fingerprints | Three prepared |
+| Versioning before | Not enabled |
+| Versioning after | Enabled; configuration readback verified |
+| Original object metadata, encryption and public access protection | Unchanged in the checks |
+| Candidate fingerprint record | Saved privately; unsigned |
+| S3 object write or deletion, Knowledge Base sync, KMS key creation | None |
+
+The owner ran both the preview and approved update. The private candidate record's digest was printed to CloudShell; account-specific identifiers, file paths and candidate record contents stay private. These checks verify versioning and baseline preparation, not that the contents are trusted or signed.
+
+### Stage 4.2b: Review the approved content (pending)
+
+The owner must open the three review copies locally, compare them with trusted originals, and confirm that the exact candidate record represents the intended support notes. If a separate original is unavailable, stop and review the situation before deciding whether to approve a newly reviewed baseline; do not claim an original-copy match. A hash alone cannot prove who created the content or whether it is correct. No signing key is created in this review step.
