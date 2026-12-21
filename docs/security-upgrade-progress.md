@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 6.1, prepare the private app settings and final scoped IAM policy. Stage 5 standalone monitoring is complete: the hourly run, alarm action, inbox delivery and automatic recovery were verified. The original chatbot is still unchanged.**
+**Current checkpoint: Stage 6.2, verify the development chatbot and actual private configuration. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original main-branch chatbot and live IAM policy are unchanged.**
 
 Status words have a fixed meaning:
 
@@ -32,7 +32,7 @@ Status words have a fixed meaning:
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
 | 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
-| 6. Connect the protections to the app | In progress: original app audited; private integration preview pending. |
+| 6. Connect the protections to the app | In progress: private AWS preview passed and secure development app built; real configuration and AWS integration tests pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -507,11 +507,22 @@ Proposed request flow: check the user's question with numbered Guardrail version
 
 The app needs read-only access to three exact S3 objects to check current bytes and version. It does not need to list the bucket, write objects, use historical versions, sign with KMS or change IAM. The final policy keeps the approved Knowledge Base, guardrail and model profile permissions; the three model destinations are scoped to that profile. The profile ARN is configured privately, so the app does not need permission to look up the profile at runtime. The preview creates private Streamlit configuration (no credentials or document contents) and a rollback copy of the unchanged original app policy. It does not apply the candidate policy or change the app. Additional application-specific monitoring checks will be added only after the final app policy is deployed.
 
-- [ ] Stage 6.1: [Read-only integration preview](../security/prepare-app-integration.py): verify signed source, version 2 guardrail, logging, profile, old IAM policy and 26 proposed permission simulations; keep configuration and rollback files private.
-- [ ] Stage 6.2: Implement the secure app on the development branch and pass local tests. Keep the original app working.
+- [x] Stage 6.1: [Read-only integration preview](../security/prepare-app-integration.py): verify signed source, version 2 guardrail, logging, profile, old IAM policy and 26 proposed permission simulations; keep configuration and rollback files private. Actual AWS preview passed.
+- [x] Stage 6.2a: Implement the secure app on the development branch and pass local mocked tests.
+- [ ] Stage 6.2b: [Verify the actual private configuration and rerun the local candidate tests](../security/verify-app-candidate.py). Keep the original app working.
 - [ ] Stage 6.3: Test the candidate with real scoped AWS permissions before replacing the main deployment; preserve rollback and private configuration.
 - [ ] Stage 6.4: Connect application-safe monitoring and review final app IAM drift checks.
 
-The new preview script passed local Python syntax, policy structure, wildcard rejection, case coverage and private TOML generation checks. Actual AWS preview and app implementation are pending. No new control is claimed to be connected to the live chatbot yet.
+The new preview script passed local Python syntax, policy structure, wildcard rejection, case coverage and private TOML generation checks. Actual AWS preview passed. All three S3 documents matched the signed record; Guardrail version 2, raw logging setting and three inference destinations matched; the original application IAM policy was unchanged with three unused version slots. Access Analyzer reported zero findings and 26/26 simulations passed. The private configuration, candidate policy and rollback copy were saved in CloudShell. No existing resources or policies were changed.
+
+### Stage 6.2a development implementation (local tests passed)
+
+The new [secure RAG module](../secure_rag.py) and Streamlit app exist on `security-upgrade` only. `main/app.py` was checked again and remained unchanged. The app verifies the signed manifest using the pinned public key and ECDSA-SHA256, reads the three current approved S3 objects and checks exact fingerprints, versions and encryption, and rejects a retrieved passage not found in the approved document. Only sufficiently relevant checked passages are sent to the approved model. The app applies Guardrail checks before displaying the question, before model use, after generation and before displaying cited excerpts. Masked text is checked again before it is used. Missing or malformed checks fail closed. The answer must refer to supplied source IDs; this does not prove each statement is factually correct. The app logs fixed event labels, not text or credentials. It keeps only checked chat history and does not reuse original unfiltered chat messages or send history to the model.
+
+The [36 local tests](../tests/test_secure_rag.py) passed with simulated AWS responses, including altered documents, invalid signatures, blocked questions, mask handling, low relevance, invalid sources, unsafe answers and citations, and AWS API errors. Two additional mocked Streamlit display checks passed: checked/masked history only and invalid configuration stops before displaying history. The actual Streamlit runtime and real AWS candidate requests are not yet tested. The app now requires `cryptography` for local signature verification. The owner will run the private configuration verifier before testing actual AWS calls with temporary restricted permissions.
+
+Limitations: guardrails may miss attacks or reject safe requests; the strict score cutoff can decline questions with no numeric score; source references are checked against the passages supplied to the model, not an independent factual correctness guarantee; checking source bytes and retrieval is not an atomic transaction. The hourly posture monitor detects selected cloud configuration changes separately. The app-specific final policy is not yet deployed.
+
+No new control is claimed to be connected to the live chatbot yet.
 
 References: [ApplyGuardrail](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html), [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html), [S3 GetObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html).
