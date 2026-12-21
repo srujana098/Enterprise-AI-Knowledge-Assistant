@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.2b, owner review of the three documents before signing. Stage 4.2a passed in AWS. S3 versioning is enabled and the unsigned candidate record is ready.**
+**Current checkpoint: Stage 4.2b, content review performed; exact byte check and owner approval are pending. Stage 4.2a passed in AWS. S3 versioning is enabled and the unsigned candidate record is ready.**
 
 Status words have a fixed meaning:
 
@@ -343,3 +343,11 @@ The owner ran both the preview and approved update. The private candidate record
 ### Stage 4.2b: Review the approved content (pending)
 
 The owner must open the three review copies locally, compare them with trusted originals, and confirm that the exact candidate record represents the intended support notes. If a separate original is unavailable, stop and review the situation before deciding whether to approve a newly reviewed baseline; do not claim an original-copy match. A hash alone cannot prove who created the content or whether it is correct. No signing key is created in this review step.
+
+#### Review of the displayed notes (21 December 2026)
+
+The three sample documents displayed from the private review folder were checked for relevant AWS troubleshooting advice, obvious unsafe instructions, and visible secrets. They describe EC2 connectivity, S3 access errors and CloudWatch alarms. Their displayed byte counts match the three observed S3 object sizes. The advice is suitable for a short learning example, not a full AWS support runbook. No obvious hidden prompt override or credentials were found in the displayed text.
+
+The repository search did not locate an independent original copy. Matching displayed sizes and reviewing the text do not prove historical authorship or provenance. The next check compares SHA-256 digests of the reviewed text with the CloudShell review copies and checks the exact candidate-record digest. The owner must decide whether to approve this reviewed baseline if the separate originals are unavailable. The digest verification and approval are still pending; no signature or KMS resource was created. No private document text or account-specific digests were added to the public repository.
+
+AWS references: [EC2 status checks](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html), [S3 access-denied troubleshooting](https://docs.aws.amazon.com/AmazonS3/latest/userguide/troubleshoot-403-errors.html), [CloudWatch missing-data handling](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html).
