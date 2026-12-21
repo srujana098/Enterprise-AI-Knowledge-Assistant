@@ -93,7 +93,7 @@ These checks show the tested examples worked. They are not a guarantee for all q
 - The Streamlit demo is private. This is a sharing setting, not a custom login or per-user document access system.
 - The S3 bucket has all four public-access block settings enabled and default AES-256 encryption, as observed in the Stage 0 check.
 - A CloudWatch dashboard and an AWS budget alert were configured. A budget alert warns about cost; it does not stop spending.
-- The current regional Bedrock raw text logging setting is enabled. It is under security review because supported model calls can log private text.
+- At the start of the security upgrade, the regional Bedrock raw text logging setting was enabled. We have now turned text data delivery off and verified the setting.
 
 ## 7. Security upgrade: five extra protections
 
@@ -103,13 +103,13 @@ We are building these protections on a separate branch. The live app and its IAM
 | --- | --- | --- |
 | Bedrock Guardrails | Stop attempts to make the AI ignore its rules. | Version 1: 3/3 component tests passed. |
 | IAM least privilege | Give the app only the access it needs. | Proposed policy: 17/17 simulations passed; not applied. |
-| Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 component tests passed; logging review pending. |
+| Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 component tests passed; text logging change verified; additional tests pending. |
 | Document integrity | Check that approved files have not been changed. | Planned. |
 | Security monitoring | Record security events and send alerts. | Planned. |
 
 The new application design will check questions, document content, answers and displayed sources. These are planned application checks, not features of the live version yet.
 
-**Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. The current dashboard contains a log-query widget, so we need the owner's approval before we change the setting.
+**Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Live application privacy tests are still pending.
 
 See [the security upgrade progress and test record](docs/security-upgrade-progress.md) and [AWS's guide to model invocation logging](https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html). The tests use fake examples, not real passwords or credentials. No security filter can catch every possible attack.
 
