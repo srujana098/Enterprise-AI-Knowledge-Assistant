@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 5.3c2, enable and test email alerts. Stage 5.3c1b passed: the actual scheduled Lambda run was verified in AWS. Email notifications remain off until this final test. Stage 4 standalone checks are complete; live app integration is pending.**
+**Current checkpoint: Stage 6.1, prepare the private app settings and final scoped IAM policy. Stage 5 standalone monitoring is complete: the hourly run, alarm action, inbox delivery and automatic recovery were verified. The original chatbot is still unchanged.**
 
 Status words have a fixed meaning:
 
@@ -31,8 +31,8 @@ Status words have a fixed meaning:
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
-| 5. Security monitoring | In progress: installation, manual tests and first hourly execution passed; email alerts and inbox confirmation pending. |
-| 6. Connect the protections to the app | Pending. |
+| 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
+| 6. Connect the protections to the app | In progress: original app audited; private integration preview pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -186,8 +186,8 @@ Dependency review script: [check logging dependencies](../security/check-logging
 
 ## Remaining roadmap
 
-1. Build and test document integrity (Stage 4).
-2. Build and test safe security monitoring and alerts (Stage 5).
+1. Build and test document integrity (Stage 4; standalone complete).
+2. Build and test safe security monitoring and alerts (Stage 5; standalone complete).
 3. Connect the tested controls to the app, move hardcoded resource IDs into configuration, and check the question before displaying or processing it. Deploy the final scoped app policy only with a rollback path.
 4. Test allowed and blocked requests, document integrity, monitoring, costs and the live application. Final status and main-branch release only after verification.
 
@@ -306,7 +306,7 @@ Recommended design: use SHA-256 fingerprints for the three reviewed documents, a
 
 This design depends on protecting the signing permission and the app's trusted public key/configuration, and on reviewing content before approving it. The first fingerprint does not prove a document is safe. Existing S3 objects do not automatically get numbered versions when versioning is enabled.
 
-A customer-managed KMS key costs $1 per month (prorated hourly), plus applicable asymmetric API request charges. S3 storage and requests can also incur charges. A lower-cost alternative is to keep approved SHA-256 fingerprints in protected deployment configuration without a KMS signature. The owner approved Option A (SHA-256, S3 versioning and one KMS signing key with its recurring cost) on 21 December 2026. The key is not created yet. We will create it only after the exact candidate record has been reviewed.
+A customer-managed KMS key costs $1 per month (prorated hourly), plus applicable asymmetric API request charges. S3 storage and requests can also incur charges. A lower-cost alternative is to keep approved SHA-256 fingerprints in protected deployment configuration without a KMS signature. The owner approved Option A (SHA-256, S3 versioning and one KMS signing key with its recurring cost) on 21 December 2026. At that decision checkpoint the key had not been created. It was created later only after the exact candidate record was reviewed and approved.
 
 References: [AWS KMS pricing](https://aws.amazon.com/kms/pricing/), [asymmetric KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/symmetric-asymmetric.html), [how S3 Versioning works](https://docs.aws.amazon.com/AmazonS3/latest/userguide/versioning-workflows.html).
 
@@ -340,7 +340,7 @@ The script passed local syntax and seven mocked scenarios: preview, apply, alrea
 
 The owner ran both the preview and approved update. The private candidate record's digest was printed to CloudShell; account-specific identifiers, file paths and candidate record contents stay private. These checks verify versioning and baseline preparation, not that the contents are trusted or signed.
 
-### Stage 4.2b: Review the approved content (pending)
+### Stage 4.2b: Review the approved content (verified)
 
 The owner must open the three review copies locally, compare them with trusted originals, and confirm that the exact candidate record represents the intended support notes. If a separate original is unavailable, stop and review the situation before deciding whether to approve a newly reviewed baseline; do not claim an original-copy match. A hash alone cannot prove who created the content or whether it is correct. No signing key is created in this review step.
 
@@ -348,7 +348,7 @@ The owner must open the three review copies locally, compare them with trusted o
 
 The three sample documents displayed from the private review folder were checked for relevant AWS troubleshooting advice, obvious unsafe instructions, and visible secrets. They describe EC2 connectivity, S3 access errors and CloudWatch alarms. Their displayed byte counts match the three observed S3 object sizes. The advice is suitable for a short learning example, not a full AWS support runbook. No obvious hidden prompt override or credentials were found in the displayed text.
 
-The repository search did not locate an independent original copy. Matching displayed sizes and reviewing the text do not prove historical authorship or provenance. The next check compares SHA-256 digests of the reviewed text with the CloudShell review copies and checks the exact candidate-record digest. The owner must decide whether to approve this reviewed baseline if the separate originals are unavailable. The digest verification passed as recorded below. Owner approval is still pending; no signature or KMS resource was created. No private document text or account-specific digests were added to the public repository.
+The repository search did not locate an independent original copy. Matching displayed sizes and reviewing the text do not prove historical authorship or provenance. The next check compares SHA-256 digests of the reviewed text with the CloudShell review copies and checks the exact candidate-record digest. The owner must decide whether to approve this reviewed baseline if the separate originals are unavailable. The digest verification passed as recorded below. At this interim checkpoint owner approval was still pending and no signature or KMS resource had been created. See the later original comparison and approval below. No private document text or account-specific digests were added to the public repository.
 
 AWS references: [EC2 status checks](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html), [S3 access-denied troubleshooting](https://docs.aws.amazon.com/AmazonS3/latest/userguide/troubleshoot-403-errors.html), [CloudWatch missing-data handling](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html).
 
@@ -447,8 +447,8 @@ The owner ran the requested real retrieval tests. The test used local temporary 
 - [x] Stage 5.3b: [Test the installed Lambda](../security/test-posture-monitor.py) using healthy and unsafe simulated results; verify the metric and logs in AWS.
 - [x] Stage 5.3c1a: [Enable only the hourly schedule](../security/activate-posture-schedule.py), leaving alarm actions off. Actual AWS activation passed.
 - [x] Stage 5.3c1b: Verify a real scheduled invocation, healthy metric and safe log. Actual AWS run passed.
-- [ ] Stage 5.3c2a: [Enable and test the approved alarm actions](../security/activate-posture-alerts.py) and verify actual AWS action history.
-- [ ] Stage 5.3c2b: Owner confirms receipt of the clearly labelled email. Integrate application-specific events later.
+- [x] Stage 5.3c2a: [Enable and test the approved alarm actions](../security/activate-posture-alerts.py) and verify actual AWS action history.
+- [x] Stage 5.3c2b: Owner confirms receipt of the AWS test email. Integrate application-specific events later.
 
 The audit inspects the existing project dashboard and model log settings, alarm/topic candidates and confirmed subscription counts, recent CloudTrail management-event evidence, signing key status, current budget definitions and possible existing project monitoring resources. It does not print subscription email addresses, raw event records, resource ARNs, full log text or private project records. It does not send an alert or change AWS. A topic name match is only a candidate, not permission to publish. Budget values can be delayed and are not a hard cap. The script passed local syntax, four mocked scenarios, and the actual AWS audit below.
 
@@ -493,8 +493,25 @@ Run the installed checker twice: a normal check should confirm all 12 settings a
 
 Use the original CloudFormation template and turn on only the schedule parameter. Check that the same eight resources still exist and the alarm actions stay disabled. The schedule runs each hour at minute 15 UTC (minute 45 IST). Wait for its natural hourly run; verify the Scheduler invocation-attempt metric, the Lambda's scheduled healthy log and the matching healthy metric. Only then enable and test notifications. The activation script passed local syntax and nine simulated safety/readback cases; actual activation passed in AWS. CloudFormation reached UPDATE_COMPLETE with the same eight physical resources and approved template. The hourly schedule was verified ENABLED; alarm actions remained DISABLED. At 8:45:45 PM IST on 21 December 2026, the actual scheduled Lambda logged all 12 healthy checks. EventBridge invocation-attempt and CloudWatch healthy metric/log evidence were verified. The alarm actions remained off.
 
-### Stage 5.3c2 alert activation (pending)
+### Stage 5.3c2 alert activation (passed in AWS)
 
-Enable only the alarm-actions parameter in the same CloudFormation stack. Verify that the same resources and exact notification destination remain configured. If the current alarm state is OK, make one temporary ALARM state change with a clearly labelled test reason. Check AWS alarm history for the matching successful SNS action, and wait for the real alarm evaluation to return to OK. Do not change real security settings, inject a false health metric or manually force OK. A recovery email may also arrive. The owner must confirm inbox receipt because AWS-side SNS success alone does not prove email inbox delivery. Local syntax and 14 simulated checks passed; real AWS activation and inbox confirmation are still pending.
+Enable only the alarm-actions parameter in the same CloudFormation stack. Verify that the same resources and exact notification destination remain configured. If the current alarm state is OK, make one temporary ALARM state change with a clearly labelled test reason. Check AWS alarm history for the matching successful SNS action, and wait for the real alarm evaluation to return to OK. Do not change real security settings, inject a false health metric or manually force OK. A recovery email may also arrive. The owner must confirm inbox receipt because AWS-side SNS success alone does not prove email inbox delivery. Local syntax and 14 simulated checks passed; actual AWS activation passed. CloudFormation reached UPDATE_COMPLETE with the same eight resources and approved template; schedule and alarm notifications were both enabled. The labelled OK-to-ALARM transition and matching SNS action were verified, the action succeeded, and the alarm returned automatically to OK. The owner confirmed receipt of the AWS email. No source files, app settings or extra resources were changed. The Stage 5 standalone checklist is closed.
 
 References: [Lambda pricing](https://aws.amazon.com/lambda/pricing/), [EventBridge pricing](https://aws.amazon.com/eventbridge/pricing/), [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/), [S3 pricing](https://aws.amazon.com/s3/pricing/), [SNS pricing](https://aws.amazon.com/sns/pricing/).
+
+## Stage 6: Connect the five protections to the chatbot
+
+The original `app.py` on the development and main branches was audited and matched exactly. It displays questions before guardrail checks, uses a second retrieval via RetrieveAndGenerate and displays answer text and source excerpts without the new checks. The updated app must stop processing if an integrity or security check fails. We will build the new version on the development branch first.
+
+Proposed request flow: check the user's question with numbered Guardrail version 2; retrieve likely passages once; verify the signed record and current S3 object contents, then reject any unknown or altered retrieved passage; check the passage text before model use; call Nova Micro through the approved profile; check the resulting answer and displayed source excerpts before showing them. Only fixed safe security event labels will be logged. Use independent questions, not unfiltered previous model context. The score cutoff is a simple starting point, not a guarantee of relevance or accuracy.
+
+The app needs read-only access to three exact S3 objects to check current bytes and version. It does not need to list the bucket, write objects, use historical versions, sign with KMS or change IAM. The final policy keeps the approved Knowledge Base, guardrail and model profile permissions; the three model destinations are scoped to that profile. The profile ARN is configured privately, so the app does not need permission to look up the profile at runtime. The preview creates private Streamlit configuration (no credentials or document contents) and a rollback copy of the unchanged original app policy. It does not apply the candidate policy or change the app. Additional application-specific monitoring checks will be added only after the final app policy is deployed.
+
+- [ ] Stage 6.1: [Read-only integration preview](../security/prepare-app-integration.py): verify signed source, version 2 guardrail, logging, profile, old IAM policy and 26 proposed permission simulations; keep configuration and rollback files private.
+- [ ] Stage 6.2: Implement the secure app on the development branch and pass local tests. Keep the original app working.
+- [ ] Stage 6.3: Test the candidate with real scoped AWS permissions before replacing the main deployment; preserve rollback and private configuration.
+- [ ] Stage 6.4: Connect application-safe monitoring and review final app IAM drift checks.
+
+The new preview script passed local Python syntax, policy structure, wildcard rejection, case coverage and private TOML generation checks. Actual AWS preview and app implementation are pending. No new control is claimed to be connected to the live chatbot yet.
+
+References: [ApplyGuardrail](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html), [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html), [S3 GetObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html).
