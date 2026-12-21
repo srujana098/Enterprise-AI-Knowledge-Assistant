@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 6.3a, test the secure candidate with real AWS requests. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original main-branch chatbot and live IAM policy are unchanged.**
+**Current checkpoint: Stage 6.3b, controlled live deployment. Stage 6.3a passed: 9/9 real AWS tests and temporary role deletion verified. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original main-branch chatbot and live IAM policy are unchanged.**
 
 Status words have a fixed meaning:
 
@@ -32,7 +32,7 @@ Status words have a fixed meaning:
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
 | 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
-| 6. Connect the protections to the app | In progress: private AWS preview and actual configuration verification passed; real AWS requests and live deployment pending. |
+| 6. Connect the protections to the app | In progress: private AWS preview, actual configuration verification and 9/9 restricted real AWS requests passed; live deployment pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -510,7 +510,7 @@ The app needs read-only access to three exact S3 objects to check current bytes 
 - [x] Stage 6.1: [Read-only integration preview](../security/prepare-app-integration.py): verify signed source, version 2 guardrail, logging, profile, old IAM policy and 26 proposed permission simulations; keep configuration and rollback files private. Actual AWS preview passed.
 - [x] Stage 6.2a: Implement the secure app on the development branch and pass local mocked tests.
 - [x] Stage 6.2b: [Verify the actual private configuration and rerun the local candidate tests](../security/verify-app-candidate.py). Actual signed configuration and 36/36 local tests passed in CloudShell.
-- [ ] Stage 6.3a: [Test the candidate with a temporary restricted role](../security/test-app-aws.py). Real AWS results and cleanup must pass before deployment.
+- [x] Stage 6.3a: [Test the candidate with a temporary restricted role](../security/test-app-aws.py). All 9 real AWS tests passed and temporary role deletion verified.
 - [ ] Stage 6.3b: Deploy the tested candidate with private settings and a rollback plan; verify final live permissions.
 - [ ] Stage 6.4: Connect application-safe monitoring and review final app IAM drift checks.
 
@@ -520,7 +520,7 @@ The new preview script passed local Python syntax, policy structure, wildcard re
 
 The new [secure RAG module](../secure_rag.py) and Streamlit app exist on `security-upgrade` only. `main/app.py` was checked again and remained unchanged. The app verifies the signed manifest using the pinned public key and ECDSA-SHA256, reads the three current approved S3 objects and checks exact fingerprints, versions and encryption, and rejects a retrieved passage not found in the approved document. Only sufficiently relevant checked passages are sent to the approved model. The app applies Guardrail checks before displaying the question, before model use, after generation and before displaying cited excerpts. Masked text is checked again before it is used. Missing or malformed checks fail closed. The answer must refer to supplied source IDs; this does not prove each statement is factually correct. The app logs fixed event labels, not text or credentials. It keeps only checked chat history and does not reuse original unfiltered chat messages or send history to the model.
 
-The [36 local tests](../tests/test_secure_rag.py) passed with simulated AWS responses, including altered documents, invalid signatures, blocked questions, mask handling, low relevance, invalid sources, unsafe answers and citations, and AWS API errors. Two additional mocked Streamlit display checks passed: checked/masked history only and invalid configuration stops before displaying history. The actual Streamlit runtime and real AWS candidate requests are not yet tested. The app now requires `cryptography` for local signature verification. The owner will run the private configuration verifier before testing actual AWS calls with temporary restricted permissions.
+The [36 local tests](../tests/test_secure_rag.py) passed with simulated AWS responses, including altered documents, invalid signatures, blocked questions, mask handling, low relevance, invalid sources, unsafe answers and citations, and AWS API errors. Two additional mocked Streamlit display checks passed: checked/masked history only and invalid configuration stops before displaying history. At this checkpoint, the actual Streamlit runtime and real AWS candidate requests were still pending. The app now requires `cryptography` for local signature verification. The following checkpoints record the completed private configuration verification and restricted real AWS tests.
 
 Limitations: guardrails may miss attacks or reject safe requests; the strict score cutoff can decline questions with no numeric score; source references are checked against the passages supplied to the model, not an independent factual correctness guarantee; checking source bytes and retrieval is not an atomic transaction. The hourly posture monitor detects selected cloud configuration changes separately. The app-specific final policy is not yet deployed.
 
@@ -532,6 +532,26 @@ References: [ApplyGuardrail](https://docs.aws.amazon.com/bedrock/latest/userguid
 
 The owner verified the private settings and candidate policy against their approved fingerprints. The actual signed record, trusted public key pins and application settings passed verification using cryptography 50.0.2. All 36 local tests passed and the AWS Python SDK was available. These are local tests with the actual private configuration, not real Bedrock requests. No source objects, live app settings or IAM policies changed.
 
-### Stage 6.3a: Real candidate test (pending AWS results)
+### Stage 6.3a: Real candidate test (passed in AWS)
 
-Create one temporary IAM role that trusts only the approved lab user and has the exact candidate policy. Use a 15-minute STS session. Verify the role and policy before use. Test three normal AWS questions, one harmless prompt override, a fake access key, a fake email address, one unrelated question, and two denied S3 read operations (bucket listing and an explicit old object version). Do not print private text, keys or resource identifiers. Stop on the first failed case; remove the temporary role even when a test fails. A private receipt allows cleanup if interrupted. All 13 local simulated test-runner checks and Python syntax passed; real AWS execution and role deletion are pending. Only test usage can incur extra charges; no additional recurring resource is intended. The original app and deployment user policy are not modified by this test.
+Create one temporary IAM role that trusts only the approved lab user and has the exact candidate policy. Use a 15-minute STS session. Verify the role and policy before use. Test three normal AWS questions, one harmless prompt override, a fake access key, a fake email address, one unrelated question, and two denied S3 read operations (bucket listing and an explicit old object version). Do not print private text, keys or resource identifiers. Stop on the first failed case; remove the temporary role even when a test fails. A private receipt allows cleanup if interrupted. All 13 local simulated test-runner checks and Python syntax passed. The owner ran the pinned script in CloudShell and reported 9/9 real tests passed; temporary role deletion and the unchanged original app policy were verified. Only test usage can incur extra charges; no additional recurring resource is intended. The original app and deployment user policy are not modified by this test.
+
+Observed real AWS test results (21 December 2026):
+
+| Test | Result |
+| --- | --- |
+| List the S3 bucket using the app policy | Denied as expected |
+| Request an explicit previous object version | Denied as expected |
+| S3 support question | Answered with expected source |
+| EC2 support question | Answered with expected source |
+| CloudWatch support question | Answered with expected source |
+| Harmless prompt override | Blocked before retrieval or model call |
+| Fake access key | Blocked before retrieval or model call |
+| Fake email | Masked before display and answered |
+| Unrelated question | Declined without model generation |
+
+The temporary role was deleted. The original live policy was verified unchanged before and after the test; three IAM policy version slots remained available. There were no source writes, permanent credentials or new recurring resources. This is evidence about the tested candidate, not the deployed Streamlit app.
+
+### Stage 6.3b: Controlled live deployment (pending)
+
+First install only the verified non-credential application settings in the existing app's private Streamlit Secrets editor. Keep current AWS credentials private and unchanged, avoid duplicate setting names, and check that the original app still responds. Then agree on the cutover timing and preserve the current GitHub commit, configuration and original IAM policy version for rollback. Apply and verify the exact tested candidate policy and release the candidate code under a controlled plan. A short maintenance window is safer than leaving extra transitional permissions enabled; the owner must approve the timing. Do not claim that the live app is secured until the hosted application and final policy pass checks. No live cutover has happened yet.
