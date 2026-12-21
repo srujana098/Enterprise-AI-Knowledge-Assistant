@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 5.3a, install the monitor in test-only mode. Stage 5.2 passed in AWS. Stage 4 standalone checks are complete; live app integration is pending.**
+**Current checkpoint: Stage 5.3b, test the installed monitor in AWS. Stage 5.3a passed: the stack was installed with the hourly schedule and notifications off. Stage 4 standalone checks are complete; live app integration is pending.**
 
 Status words have a fixed meaning:
 
@@ -31,7 +31,7 @@ Status words have a fixed meaning:
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
-| 5. Security monitoring | In progress: AWS deployment preview passed; installation in test-only mode is pending. |
+| 5. Security monitoring | In progress: installation verified in AWS; real Lambda and CloudWatch tests pending. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
@@ -443,8 +443,8 @@ The owner ran the requested real retrieval tests. The test used local temporary 
 - [x] Stage 5.1: Run the [read-only monitoring audit](../security/review-monitoring-prerequisites.py) and review the output.
 - [x] Stage 5.2a: Agree on the SNS destination, hourly checks and estimated cost.
 - [x] Stage 5.2b: Run the [private read-only plan preview](../security/prepare-posture-monitor.py) in AWS. Both IAM policies and template validation passed.
-- [ ] Stage 5.3a: [Install and verify the monitor](../security/deploy-posture-monitor.py) with the schedule and notifications off.
-- [ ] Stage 5.3b: Test the installed Lambda using healthy and unsafe simulated results; check the safe metric and logs.
+- [x] Stage 5.3a: [Install and verify the monitor](../security/deploy-posture-monitor.py) with the schedule and notifications off. Actual AWS verification passed.
+- [ ] Stage 5.3b: [Test the installed Lambda](../security/test-posture-monitor.py) using healthy and unsafe simulated results; check the safe metric and logs.
 - [ ] Stage 5.3c: Enable the schedule and alert actions only after tests pass; verify scheduled execution and email delivery. Integrate application-specific events later.
 
 The audit inspects the existing project dashboard and model log settings, alarm/topic candidates and confirmed subscription counts, recent CloudTrail management-event evidence, signing key status, current budget definitions and possible existing project monitoring resources. It does not print subscription email addresses, raw event records, resource ARNs, full log text or private project records. It does not send an alert or change AWS. A topic name match is only a candidate, not permission to publish. Budget values can be delayed and are not a hard cap. The script passed local syntax, four mocked scenarios, and the actual AWS audit below.
@@ -474,12 +474,16 @@ Use one small hourly Lambda checker with EventBridge Scheduler, one standard cus
 
 Check the project's exact S3 source settings, approved document fingerprints and versions, Knowledge Base and source status, numbered Guardrail version, regional raw logging setting and signing-key alias association. The alias association does not establish the key's current enabled status; the signing key policy will not be expanded just for monitoring. The lab owner can separately check the key state. Add the final app IAM policy checks after Stage 6, not before the real policy is deployed. The monitor performs read-only checks of the protected resources and writes only a safe status metric and safe checker logs; it does not auto-remediate or read model prompts/answers. It may take up to the scheduled check interval plus alarm evaluation/delivery time to detect a change, and cannot detect a configuration changed and reverted between checks.
 
-Estimate for hourly monitoring (up to 744 scheduled runs in a 31-day month): about USD 0.40–0.50/month at normal low usage before free-tier allowances and taxes, mainly one standard custom metric and one standard alarm, plus small compute, S3 requests, safe logs and alerts. This is an estimate rather than a spending limit. Existing KMS key storage is USD 1/month plus applicable usage; the original dashboard, Bedrock/S3 and other account usage are separate. No new monitoring resources have been created yet.
+Estimate for hourly monitoring (up to 744 scheduled runs in a 31-day month): about USD 0.40–0.50/month at normal low usage before free-tier allowances and taxes, mainly one standard custom metric and one standard alarm, plus small compute, S3 requests, safe logs and alerts. This is an estimate rather than a spending limit. Existing KMS key storage is USD 1/month plus applicable usage; the original dashboard, Bedrock/S3 and other account usage are separate. At the preview checkpoint, no new monitoring resources had been created. The resources were subsequently installed in Stage 5.3a.
 
 The preview checks the signed document record, current source files, Guardrail version, logging setting, signing key and existing notification topic. It prepares a private CloudFormation template for eight resources. The schedule and alarm actions start disabled. AWS IAM Access Analyzer checks both new roles' permission policies, and CloudFormation validates the template. The template contains account-specific settings and stays in CloudShell, not GitHub. Local Python syntax and template checks passed, along with 10/10 simulated Lambda tests (not actual AWS tests). The owner ran the preview in AWS. All three source files matched the signed record; the existing topic and its one confirmed email were verified. IAM Access Analyzer reported zero errors, warnings or other findings for both roles. CloudFormation accepted the eight-resource template. The plan was saved privately with a SHA-256 fingerprint. The preview made no AWS changes.
 
-### Stage 5.3a installation (pending)
+### Stage 5.3a installation (passed in AWS)
 
-The installation script checks the private plan fingerprint and exact template, confirms the AWS account and SNS destination, and stops if a proposed resource name already exists. It creates one stack with the hourly schedule and alarm actions turned off. It then checks the eight resources, IAM roles, Lambda settings, schedule, alarm and seven-day log retention. Local syntax and mocked safety/readback checks passed. The real AWS installation and tests are still pending. This step creates resources which may incur charges; it does not change the original application or its IAM policy.
+The installation script checks the private plan fingerprint and exact template, confirms the AWS account and SNS destination, and stops if a proposed resource name already exists. It creates one stack with the hourly schedule and alarm actions turned off. It then checks the eight resources, IAM roles, Lambda settings, schedule, alarm and seven-day log retention. Local syntax and mocked safety/readback checks passed. The owner ran the installation in AWS. CloudFormation reached CREATE_COMPLETE; all 8 expected resources were verified. Both IAM roles' trust and permission policies matched the approved plan. Lambda was Active, its configuration and retry settings matched, the hourly schedule and alarm notifications were disabled, and the new log group's retention was seven days. The original app, source objects and app IAM policy were not changed. The new resources may incur charges.
+
+### Stage 5.3b live monitor tests (pending)
+
+Run the installed checker twice: a normal check should confirm all 12 settings and publish a healthy metric (1); a deliberately simulated unsafe result should return FAIL without changing real security settings or publishing a false failure metric. Read back the real healthy metric and both safe status logs in CloudWatch. Local syntax and 11/11 mocked test scenarios passed. Actual Lambda and CloudWatch results are pending. The simulated result tests the failure reporting path, not a real attack or unauthorized S3 modification. Email delivery and scheduled execution will be tested separately.
 
 References: [Lambda pricing](https://aws.amazon.com/lambda/pricing/), [EventBridge pricing](https://aws.amazon.com/eventbridge/pricing/), [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/), [S3 pricing](https://aws.amazon.com/s3/pricing/), [SNS pricing](https://aws.amazon.com/sns/pricing/).
