@@ -91,7 +91,7 @@ These tests check the proposed Bedrock policy only. They do not prove that live 
 
 The same Bedrock guardrail will protect personal contact details and credentials. We will mask emails and phone numbers, block detected AWS access keys, secret keys, passwords and card numbers, and add a pattern to block standard AWS access key IDs. We use fake examples, never real credentials or personal information.
 
-The script `security/setup-dlp-draft.py` adds these rules to the existing draft, checks that the tested prompt attack filter remains in place, and runs eight small guardrail tests. It also checks whether regional text logging is enabled without reading log records. No logging settings are changed. Version 1 stays unchanged. The draft tests passed; the numbered release and its tests are still pending.
+The script `security/setup-dlp-draft.py` adds these rules to the existing draft, checks that the tested prompt attack filter remains in place, and runs eight small guardrail tests. It also checks whether regional text logging is enabled without reading log records. No logging settings are changed. Version 1 stays unchanged. The draft tests and numbered version 2 tests passed. Logging protection and application integration are still pending.
 
 At baseline, Bedrock text invocation logging was enabled. The setting applies to the account in this region, so we will check its use before changing it. The upgraded app will check user prompts, retrieved text, answers and citations, and avoid writing raw sensitive text to application logs. These controls reduce the risk of data leakage but cannot detect every secret or personal detail.
 
@@ -111,6 +111,16 @@ All eight tests passed. The tests do not yet cover every configured data type or
 
 The logging review confirmed that Bedrock text model invocation logging is enabled and sends logs to CloudWatch Logs, not S3. No log contents were read. The regional logging setting was not changed. Existing stored logs require a separate review.
 
-### Numbered release (pending)
+### Numbered release (component verified)
 
 The script `security/publish-dlp-version.py` checks the draft configuration, creates version 2 if it does not exist, waits for READY, and runs the same eight tests against the fixed version. It preserves version 1 and does not update the live application. If version 2 already exists, the script checks it instead of creating another version.
+
+### Version 2 test results (21 December 2026)
+
+The owner created version 2 using the release script. It reached READY. All eight tests passed again on the numbered version. The prompt attack filter, six configured sensitive data types and one access key pattern were verified. Version 1 and the live chatbot remain unchanged.
+
+### Logging review (pending)
+
+The text logging configuration is still enabled. The read-only script `security/review-invocation-logging.py` saves a private backup of the current configuration in CloudShell and checks retention, stored log size, encryption configuration and existing log-related monitoring. It does not read prompts, answers or other log records. It does not change the regional logging setting, delete records or change the retention period.
+
+The owner must confirm whether other Bedrock workloads in this account and region rely on raw text logging before we disable it. Existing stored logs require a separate decision. Security event logging in the updated application will be tested in later stages.
