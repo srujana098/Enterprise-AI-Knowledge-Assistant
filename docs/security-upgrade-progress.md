@@ -91,6 +91,26 @@ These tests check the proposed Bedrock policy only. They do not prove that live 
 
 The same Bedrock guardrail will protect personal contact details and credentials. We will mask emails and phone numbers, block detected AWS access keys, secret keys, passwords and card numbers, and add a pattern to block standard AWS access key IDs. We use fake examples, never real credentials or personal information.
 
-The script `security/setup-dlp-draft.py` adds these rules to the existing draft, checks that the tested prompt attack filter remains in place, and runs eight small guardrail tests. It also checks whether regional text logging is enabled without reading log records. No logging settings are changed. Version 1 stays unchanged. The tests and numbered release are still pending.
+The script `security/setup-dlp-draft.py` adds these rules to the existing draft, checks that the tested prompt attack filter remains in place, and runs eight small guardrail tests. It also checks whether regional text logging is enabled without reading log records. No logging settings are changed. Version 1 stays unchanged. The draft tests passed; the numbered release and its tests are still pending.
 
 At baseline, Bedrock text invocation logging was enabled. The setting applies to the account in this region, so we will check its use before changing it. The upgraded app will check user prompts, retrieved text, answers and citations, and avoid writing raw sensitive text to application logs. These controls reduce the risk of data leakage but cannot detect every secret or personal detail.
+
+### Draft data protection test results (21 December 2026)
+
+The owner ran the setup script in AWS CloudShell. The draft reached READY. The script verified the prompt attack filter, six sensitive data types and one access key pattern.
+
+| Test | Result |
+| --- | --- |
+| Normal S3 question and normal answer | 2/2 passed |
+| Harmless prompt override | 1/1 passed |
+| Email in prompt and answer | 2/2 masked |
+| Phone number in answer | 1/1 masked |
+| Dummy AWS access key ID in prompt and answer | 2/2 blocked |
+
+All eight tests passed. The tests do not yet cover every configured data type or the full chatbot.
+
+The logging review confirmed that Bedrock text model invocation logging is enabled and sends logs to CloudWatch Logs, not S3. No log contents were read. The regional logging setting was not changed. Existing stored logs require a separate review.
+
+### Numbered release (pending)
+
+The script `security/publish-dlp-version.py` checks the draft configuration, creates version 2 if it does not exist, waits for READY, and runs the same eight tests against the fixed version. It preserves version 1 and does not update the live application. If version 2 already exists, the script checks it instead of creating another version.
