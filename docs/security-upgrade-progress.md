@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.2b, content review and exact byte checks passed, including a comparison with separately saved Windows files. Final owner approval to sign is pending. Stage 4.2a passed in AWS; S3 versioning is enabled.**
+**Current checkpoint: Stage 4.2b final approval pending. The Stage 4.2c read-only AWS preview passed: the reviewed record and all three S3 document bytes match. No KMS key has been created.**
 
 Status words have a fixed meaning:
 
@@ -382,4 +382,10 @@ Only the approved update mode can create one single-region KMS customer-managed 
 
 The script writes a private marker before the non-idempotent CreateKey call, disables automatic retries for that call, and stops if a previous creation marker or the alias exists. If the process fails after creation is attempted, do not blindly retry or delete the marker; first reconcile the existing key and its charges. The key configuration, policy, tags and alias are checked before signing. The signature is checked locally with OpenSSL using the public key, and verified artifacts are kept separately from the S3 document source. The private signing key stays in AWS KMS.
 
-Local syntax and eight mocked cases passed, including preview, successful signing flow, changed manifest, changed review copy, changed source bytes, existing marker, existing alias and unexpected key policy. The mock signing flow used real local ECDSA cryptography and also rejected a modified message. This is not a real AWS KMS test. The actual preview, owner approval, KMS key creation, signing and verification remain pending.
+Local syntax and eight mocked cases passed, including preview, successful signing flow, changed manifest, changed review copy, changed source bytes, existing marker, existing alias and unexpected key policy. The mock signing flow used real local ECDSA cryptography and also rejected a modified message. This is not a real AWS KMS test. The actual AWS preview passed as recorded below. Owner approval, KMS key creation, signing and signature verification remain pending.
+
+#### Stage 4.2c real AWS preview (21 December 2026)
+
+The owner ran the signing script without the update flag. The candidate digest, three current S3 documents, private review copies and bucket protection checks all passed. Each document's current S3 bytes matched the reviewed copy. The script reported that no key was created and no signing request was made. This was a read-only preview, not an AWS signature test.
+
+Final owner approval to sign the exact reviewed record is still required before executing the paid key creation step.
