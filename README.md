@@ -33,21 +33,18 @@ If the chatbot cannot find enough useful information, it should say so instead o
 ```mermaid
 flowchart TD
     U[User asks a question] --> S[Private Streamlit chatbot]
-    S --> B[Boto3]
-    D[Three sample documents in S3] --> K[Bedrock Knowledge Base]
-    B -->|Find up to 3 matching passages| K
-    K -->|Search results| B
-    B --> Q{Enough relevant information?}
+    S --> B[Boto3: Retrieve]
+    B -->|Find up to 3 passages| K[Bedrock Knowledge Base]
+    D[Three sample documents in S3] --> K
+    K --> Q{Enough relevant information?}
     Q -->|No| N[Say not enough information]
-    Q -->|Yes| R[Bedrock RetrieveAndGenerate]
-    R --> K
-    R --> A[Amazon Nova Micro]
-    A --> O[Answer and sources in Streamlit]
+    Q -->|Yes| R[RetrieveAndGenerate: search documents and use Nova Micro]
+    R --> O[Answer and sources in Streamlit]
 ```
 
 1. The user types a question in Streamlit.
 2. The app asks Amazon Bedrock Knowledge Bases to find up to three matching passages using the `Retrieve` API.
-3. If no matches are found, or all returned numeric relevance scores are below the cutoff (default 0.50), the app does not ask the model to generate an answer. If scores are missing, the app uses its answer check later.
+3. If no matches are found, or all returned numeric relevance scores are below the cutoff (default 0.50), the app does not ask the model to generate an answer. If no numeric scores are returned, the app uses its answer check later.
 4. For a supported question, the app calls `RetrieveAndGenerate`. Bedrock uses the Knowledge Base and the Amazon Nova Micro model to make an answer.
 5. The app shows the answer and short source excerpts. If the answer says that there is not enough information, the app hides the sources.
 6. The user can ask another question or start a new conversation.
@@ -114,7 +111,7 @@ The new application design will check questions, document content, answers and d
 
 **Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. The current dashboard contains a log-query widget, so we need the owner's approval before we change the setting.
 
-See [the security upgrade progress and test record](docs/security-upgrade-progress.md). The tests use fake examples, not real passwords or credentials. No security filter can catch every possible attack.
+See [the security upgrade progress and test record](docs/security-upgrade-progress.md) and [AWS's guide to model invocation logging](https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html). The tests use fake examples, not real passwords or credentials. No security filter can catch every possible attack.
 
 ## 8. Project files
 
@@ -167,6 +164,7 @@ Do not share real keys in a README, screenshot, code file or chat. The current h
 - It can give incorrect answers or miss relevant information. The score and answer checks are simple safeguards.
 - The original app has private sharing, not separate access rules for every document or user.
 - The original app has no formal load test or production availability guarantee.
+- Some AWS resource identifiers are written directly in the original code. We will move the needed values to configuration when we update the app.
 - AWS charges can apply. Budget alerts are not spending limits.
 - The new security controls must pass live-app tests before we call the upgrade complete.
 
