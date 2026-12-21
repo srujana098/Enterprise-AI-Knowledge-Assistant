@@ -4,7 +4,7 @@
 
 Built with Amazon Bedrock, Amazon S3, RAG, IAM, Python and Streamlit.
 
-> **Status:** The original chatbot works as a small learning project. The security upgrade is being built and tested. It is not yet connected to the live chatbot.
+> **Status:** The original chatbot works as a small learning project. The secure development version has been built and locally tested on `security-upgrade`. The live chatbot on `main` is still unchanged.
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (the owner must invite you first) | [Security upgrade progress](docs/security-upgrade-progress.md) | [All project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
@@ -102,12 +102,12 @@ We are building these protections on a separate branch. The live app and its IAM
 | Protection | Why we need it | Current status |
 | --- | --- | --- |
 | Bedrock Guardrails | Stop attempts to make the AI ignore its rules. | Version 1: 3/3 component tests passed. |
-| IAM least privilege | Give the app only the access it needs. | Proposed policy: 17/17 simulations passed; not applied. |
+| IAM least privilege | Give the app only the access it needs. | Final proposed policy: 26/26 simulations passed; not applied. |
 | Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Live app connection pending. |
 | Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Live app connection pending. |
 | Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. App integration pending. |
 
-Next, connect all five protections to the chatbot. Check questions before displaying them, trust only verified documents, and check answers before showing them. The live app still uses its original code. The new app configuration and restricted permissions are being prepared privately. These are planned application checks, not features of the live version yet.
+Next, connect all five protections to the chatbot. Check questions before displaying them, trust only verified documents, and check answers before showing them. The live app still uses its original code. The private app configuration and restricted candidate permissions were prepared in AWS. The development version has these checks and passed 36 local simulated tests. The live app still does not use them. Real AWS integration and full application tests are pending.
 
 **Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Live application privacy tests are still pending.
 
@@ -117,7 +117,9 @@ See [the security upgrade progress and test record](docs/security-upgrade-progre
 
 | File | What it is for |
 | --- | --- |
-| `app.py` | The original chatbot code. |
+| `app.py` | Secure candidate on this branch; original chatbot remains on main. |
+| `secure_rag.py` | Checks the signed documents, questions, model answers and shown sources before use. |
+| `tests/test_secure_rag.py` | 36 local security tests using fake AWS responses. |
 | `requirements.txt` | Python libraries used by the app. |
 | `.gitignore` | Helps keep local files and credentials out of Git. |
 | `restricted_role_test.py` | A small Bedrock test using a named local AWS CLI profile. It does not create or assume an IAM role. |
@@ -126,6 +128,8 @@ See [the security upgrade progress and test record](docs/security-upgrade-progre
 | `screenshots/` | Screenshots of the original implementation. |
 
 ## 9. How to run the original app
+
+The original application is on the main branch. Switch to main before following the original setup below. The new development app also needs the private signed configuration and the newer restricted permissions, which are not yet deployed.
 
 You need Python 3.12, the AWS CLI, safe AWS authentication, access to an existing Knowledge Base and model, and the right IAM permissions.
 
@@ -164,7 +168,7 @@ Do not share real keys in a README, screenshot, code file or chat. The current h
 - It can give incorrect answers or miss relevant information. The score and answer checks are simple safeguards.
 - The original app has private sharing, not separate access rules for every document or user.
 - The original app has no formal load test or production availability guarantee.
-- Some AWS resource identifiers are written directly in the original code. We will move the needed values to configuration when we update the app.
+- The original code has some resource identifiers written into it. The development app now uses protected configuration instead; the live release is pending.
 - AWS charges can apply. Budget alerts are not spending limits.
 - The new security controls must pass live-app tests before we call the upgrade complete.
 
