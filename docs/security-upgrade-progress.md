@@ -12,19 +12,29 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 | Document integrity | Check if somebody changed an approved document. |
 | Security monitoring | Watch for security problems and send an alert. |
 
-## Current status
+## Current status — audited on 21 December 2026
+
+**Current checkpoint: Stage 3.3, logging dependency review. Stage 4 has not started.**
+
+Status words have a fixed meaning:
+
+- Baseline complete: prerequisite checks were performed.
+- Component tested: an AWS control passed standalone tests but is not connected to the app.
+- Candidate tested: a proposed policy passed simulation and is not the live policy.
+- In progress: at least one required step is still open.
+- Live verified: the upgraded app passed real end-to-end tests. None of the five new controls has this status yet.
 
 | Stage | Result |
 | --- | --- |
-| 0. Check the existing project | Passed. |
+| 0. Check the existing project | Baseline complete. |
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
-| 3. Private data | Version 2 tests passed. Logging change decision pending. |
+| 3. Private data | In progress: version 2 tested; logging and extra data-type tests pending. |
 | 4. Document integrity | Not started. |
 | 5. Security monitoring | Not started. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
-| 8. Final documentation | Pending. |
+| 8. Final documentation | Draft documentation updated; final release pending. |
 
 All AWS test results below are based on the owner's CloudShell output. They are not an independent security certification. We do not mark an entire security feature as live until it works in the updated app.
 
@@ -160,12 +170,28 @@ Script: [review logging settings](../security/review-invocation-logging.py). The
 
 The original app stores and displays chat text before the new checks. Later, we will check questions before display and model use, check retrieved content and citations, and avoid writing private text to application logs.
 
-## Next steps
+## Stage 3 closure checklist
 
-1. Resolve the logging decision.
+- [x] Stage 3.1: Draft rules configured and 8/8 tests passed.
+- [x] Stage 3.2: Version 2 READY and 8/8 tests passed.
+- [x] Stage 3.3a: Read-only logging configuration audit and private backup.
+- [ ] Stage 3.3b: Check possible other dashboard and Bedrock workload dependencies.
+- [ ] Stage 3.3c: Prepare and verify a privacy-safe monitoring replacement, then agree on the regional logging change with the owner.
+- [ ] Stage 3.3d: Apply the approved change and verify logging configuration, without deleting existing records.
+- [ ] Stage 3.4: Add standalone tests for the configured data types not yet individually exercised (AWS secret key, password, card number, and remaining input/output paths). Use fake examples only.
+
+The added test coverage is needed because successful tests for one data type do not prove that another type is blocked or masked. The owner will not be asked to make a technical decision without a clear recommendation and impact summary.
+
+Next script: [check logging dependencies](../security/check-logging-dependencies.py). It lists the account's CloudWatch dashboards, checks possible references to the configured log group, checks other regional Knowledge Bases, agents and flows, and counts recent invocation metric series. It keeps a private copy of the project dashboard. It does not call the model, read log records, or change AWS settings. The code passed a local syntax check and a mocked dependency test. Real AWS output is still needed. Dashboard and metric checks cannot prove that no other workload depends on logging.
+
+## Remaining roadmap
+
+1. Finish Stage 3 component and logging checks before starting Stage 4.
 2. Build and test document integrity.
-3. Build and test safe monitoring.
-4. Connect the new security rules to the app.
-5. Test allowed and blocked requests, review actual costs, and verify the live application before updating the final project status.
+3. Build and test safe security monitoring and alerts.
+4. Connect the tested controls to the app, move hardcoded resource IDs into configuration, and check the question before displaying or processing it. Deploy the final scoped app policy only with a rollback path.
+5. Test allowed and blocked requests, document integrity, monitoring, costs and the live application. Final status and main-branch release only after verification.
+
+The original app source on main and security-upgrade was checked and found identical at this audit. The documentation and separate scripts are on security-upgrade; the live app is not yet using the new features.
 
 We will keep the original app working until the replacement is ready. No security feature guarantees perfect protection against every attack.
