@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.3, standalone tampering and retrieval integrity tests. Stage 4.2c passed in actual AWS: one signing key and alias verified, signed record verified offline, and a repeat creation attempt blocked. The live app still does not enforce these controls.**
+**Current checkpoint: Stage 5.1, read-only monitoring and budget audit. Stage 4 standalone checks are complete: signature verified, 19/19 tampering/verification cases passed, and 3/3 actual retrieval checks passed. Live app integration is pending.**
 
 Status words have a fixed meaning:
 
@@ -30,8 +30,8 @@ Status words have a fixed meaning:
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
-| 4. Document integrity | In progress: versioning enabled, separate copies match, signing key and signature verified. Tampering and retrieval checks pending. |
-| 5. Security monitoring | Not started. |
+| 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
+| 5. Security monitoring | In progress: read-only monitoring and cost review pending. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
@@ -270,7 +270,7 @@ First we must check the actual source and its settings, without changing anythin
 - [x] Stage 4.2a: Verify the source again, download a private unsigned review copy and enable S3 versioning without rewriting documents.
 - [x] Stage 4.2b: Review the three copies against trusted originals; confirm the exact candidate fingerprint record before signing.
 - [x] Stage 4.2c: Create only one approved signing key; sign and verify the approved record; keep it and the trusted public key outside the source bucket.
-- [ ] Stage 4.3: Test verification on approved and deliberately changed test data without modifying the live source documents.
+- [x] Stage 4.3: Test verification on approved and deliberately changed test data without modifying the live source documents.
 
 The audit checks the Knowledge Base, one S3 source and its configured scope, latest ingestion result, public access protection, default encryption, versioning, the three expected source files, object metadata and whether the project's proposed KMS alias already exists. It prints only the known file names and safe metadata. It does not download document text, sync the Knowledge Base, create a KMS key or change any AWS setting. The script passed a local Python syntax check, five mocked scenarios, and the owner's actual AWS prerequisite audit.
 
@@ -408,7 +408,7 @@ The owner explicitly approved proceeding after the separate Windows-file compari
 
 Stage 4.2c is complete. The signing key can incur a recurring charge; the repeat run stopped before creating a duplicate. Do not remove the marker or run the key-creation command again. No account identifiers, manifest digest, key fingerprint or private artifact contents are recorded in this public progress report. The owner should preserve the signed record and independently trusted public-key fingerprint in private deployment configuration.
 
-### Stage 4.3: Tampering and retrieval integrity tests (AWS run pending)
+### Stage 4.3: Tampering and retrieval integrity tests (verified)
 
 The [integrity verifier](../security/integrity_verifier.py) independently checks both pinned fingerprints and the signature using OpenSSL, verifies the current S3 bytes and object versions against the signed record, and compares a retrieved text passage with the approved source text. It accepts whitespace formatting differences only when comparing passages. It checks the full S3 URI, not just a file name.
 
@@ -416,4 +416,34 @@ The 19 standalone cases include accepted passages from three documents and expec
 
 The optional real retrieval check submits three small Bedrock Retrieve requests with example questions. Each returned text passage must match content from the approved source, and each expected source must appear. This tests actual Knowledge Base references before app integration without generating an answer. Retrieval requests may incur usage charges; no KMS signing or verification request is needed. AWS states that Guardrails do not automatically check the retrieved Knowledge Base references ([AWS retrieval guide](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve.html)). We therefore verify retrieved passages separately. Later app integration must also scan those passages for sensitive data and prompt attacks; a signed document is not automatically safe.
 
-Local tests using actual local ECDSA cryptography, 19 synthetic cases, three mocked retrieval calls and maliciously altered passage rejection passed. Actual signed AWS artifacts, current source checks, standalone tampering tests and real retrieval checks remain pending. This is a small text-only project: if a source chunk is transformed beyond whitespace normalization, verification fails closed rather than trusting it. These tests do not prove all future retrievals or outputs are safe.
+Local tests using actual local ECDSA cryptography, 19 synthetic cases, three mocked retrieval calls and maliciously altered passage rejection passed. The actual signed AWS artifacts, current source checks, standalone tampering tests and real retrieval checks passed as recorded below. This is a small text-only project: if a source chunk is transformed beyond whitespace normalization, verification fails closed rather than trusting it. These tests do not prove all future retrievals or outputs are safe.
+
+#### Stage 4.3 actual AWS results (21 December 2026)
+
+| Check | Result |
+| --- | --- |
+| Signed record, trusted public-key fingerprint and local signature | Pass |
+| Current S3 document bytes | 3/3 matched signed fingerprints |
+| Changed fingerprint record, recomputed hash, damaged signature and alternate key/signature | 4/4 rejected |
+| Approved passages | 3/3 allowed |
+| Same-size modified files, different versions, altered retrieved passages | 9/9 rejected |
+| Wrong source, unknown source, empty passage | 3/3 rejected |
+| Total standalone verification cases | 19/19 passed |
+| Actual Bedrock retrieval questions | 3/3 passed |
+| Returned actual passages | 9/9 matched approved source text; expected source found for each question |
+
+The owner ran the requested real retrieval tests. The test used local temporary modified data, not live S3 writes. No model generation or KMS signing/verification API request was made. No AWS configuration or live application changed. The Stage 4 standalone checklist is closed; the upgraded app must enforce the controls and pass the full tests in Stages 6 and 7.
+
+## Stage 5: Security monitoring
+
+**Problem:** Security settings can change later. We need to notice a bad change and send a safe alert.
+
+**Proposed low-cost design:** Reuse the existing CloudWatch dashboard and an appropriate SNS notification destination if available and approved. Consider a small, scheduled AWS Lambda checker invoked by EventBridge Scheduler to check only the project's expected security settings. It should do read-only checks and report safe results without storing questions, answers, credentials or document text. This is project-specific posture monitoring, not a replacement for account-wide AWS Config, GuardDuty or Security Hub. Those broader services will not be enabled without a separate cost and scope review.
+
+- [ ] Stage 5.1: Run the [read-only monitoring audit](../security/review-monitoring-prerequisites.py) and review the output.
+- [ ] Stage 5.2: Choose a safe SNS destination, alert and scheduled-check design. Review cost and get approval before creating resources.
+- [ ] Stage 5.3: Configure and test the approved project-specific monitor, normal and unsafe simulated states, and alert delivery; integrate application-specific events later.
+
+The audit inspects the existing project dashboard and model log settings, alarm/topic candidates and confirmed subscription counts, recent CloudTrail management-event evidence, signing key status, current budget definitions and possible existing project monitoring resources. It does not print subscription email addresses, raw event records, resource ARNs, full log text or private project records. It does not send an alert or change AWS. A topic name match is only a candidate, not permission to publish. Budget values can be delayed and are not a hard cap. The script passed local syntax and four mocked scenarios; actual AWS results are pending.
+
+References: [EventBridge Scheduler](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-run-lambda-schedule.html), [CloudTrail event history](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events-console.html), [AWS Config pricing](https://aws.amazon.com/config/pricing/).
