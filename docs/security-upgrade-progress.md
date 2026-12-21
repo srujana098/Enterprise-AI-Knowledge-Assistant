@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 3.3d, approved text logging change and verification. Stage 4 has not started.**
+**Current checkpoint: Stage 3.4, additional sensitive-data tests. Stage 4 has not started.**
 
 Status words have a fixed meaning:
 
@@ -29,7 +29,7 @@ Status words have a fixed meaning:
 | 0. Check the existing project | Baseline complete. |
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
-| 3. Private data | In progress: version 2 tested; logging and extra data-type tests pending. |
+| 3. Private data | In progress: version 2 and logging configuration verified; extra data-type tests pending. |
 | 4. Document integrity | Not started. |
 | 5. Security monitoring | Not started. |
 | 6. Connect the protections to the app | Pending. |
@@ -177,7 +177,7 @@ The original app stores and displays chat text before the new checks. Later, we 
 - [x] Stage 3.3a: Read-only logging configuration audit and private backup.
 - [x] Stage 3.3b: Check possible other dashboard and Bedrock workload dependencies.
 - [x] Stage 3.3c: Prepare and verify a privacy-safe monitoring replacement; owner approved the regional logging change.
-- [ ] Stage 3.3d: Apply the approved change and verify logging configuration, without deleting existing records.
+- [x] Stage 3.3d: Apply the approved change and verify logging configuration, without deleting existing records.
 - [ ] Stage 3.4: Add standalone tests for the configured data types not yet individually exercised (AWS secret key, password, card number, and remaining input/output paths). Use fake examples only.
 
 The added test coverage is needed because successful tests for one data type do not prove that another type is blocked or masked. The owner will not be asked to make a technical decision without a clear recommendation and impact summary.
@@ -227,8 +227,18 @@ The owner ran the preview and update scripts. Both returned one historical invoc
 
 The owner explicitly approved turning off raw text invocation logging in us-east-1 after the dependency review and replacement monitoring checks. The approved change affects supported Bedrock calls in the account and region, not only this app.
 
-### Stage 3.3d logging change (approved; actual AWS test pending)
+### Stage 3.3d logging change (configuration verified)
 
 The script [disable raw text logging](../security/disable-raw-text-logging.py) checks the private backups, verified dashboard, regional settings and log group metadata. When run with `--approve-disable-text`, it changes only `textDataDeliveryEnabled` to false using the AWS Bedrock logging configuration API. It does not delete the logging configuration, dashboard, log group or existing log events. It verifies that all other configuration fields and the prior 14-day retention are preserved. The original configuration backup allows a rollback if needed.
 
-The script passed local syntax and mocked preview, change, repeat, configuration-drift and missing-dashboard tests. We still need the owner's actual CloudShell output before recording Stage 3.3d as verified. Later end-to-end tests will check the upgraded app's privacy behavior.
+The script passed local syntax and mocked preview, change, repeat, configuration-drift and missing-dashboard tests. The owner's AWS CloudShell output confirmed the change and readback. Later end-to-end tests will check the upgraded app's privacy behavior.
+
+### Stage 3.3d actual AWS results (21 December 2026)
+
+The preview passed. The owner ran the approved update. The API readback confirmed text data delivery is false; audio, image, embedding and video data delivery also remain false. All other logging configuration fields were unchanged. The existing CloudWatch dashboard, log group and 14-day retention were preserved. No log contents were read or deleted. This is a configuration-level check, not an end-to-end test of the upgraded app.
+
+### Stage 3.4 full configured data-type coverage (pending actual AWS tests)
+
+The [additional coverage script](../security/test-sensitive-data-coverage.py) tests all six configured data types in both directions, for 12 cases. It verifies that the expected sensitive information rule was observed and that private example values are not present in the output. For the example AWS access key ID, the built-in detector or the extra access key ID pattern can provide matching evidence; the script reports which was observed. All examples are fake or published test values.
+
+The script checks that version 2 is READY, the intended configuration is unchanged and regional text data delivery is off. It sends 12 small requests to the standalone ApplyGuardrail API, not the generation model. Guardrail usage can incur small charges. The local syntax check and mocked checks passed. We will record the real AWS results before closing the standalone Stage 3 work; the application integration and broader tests still belong to Stages 6 and 7.
