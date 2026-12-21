@@ -38,3 +38,4 @@ urllib3==2.8.0
 uvicorn==0.54.0
 watchdog==7.1.0
 websockets==17.4
+cryptography==50.0.0
