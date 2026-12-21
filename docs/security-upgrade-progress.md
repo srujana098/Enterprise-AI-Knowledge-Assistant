@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 5.3c1, enable only the schedule and verify a real hourly run. Stage 5.3b passed in AWS. Email notifications remain off. Stage 4 standalone checks are complete; live app integration is pending.**
+**Current checkpoint: Stage 5.3c1b, verify the first real hourly run. Stage 5.3c1a passed: the hourly schedule is enabled and email notifications remain off. Stage 4 standalone checks are complete; live app integration is pending.**
 
 Status words have a fixed meaning:
 
@@ -31,7 +31,7 @@ Status words have a fixed meaning:
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
-| 5. Security monitoring | In progress: installation and manual Lambda/CloudWatch tests passed; scheduled execution and email delivery pending. |
+| 5. Security monitoring | In progress: installation, manual tests and schedule activation passed; first scheduled execution and email delivery pending. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
@@ -445,7 +445,7 @@ The owner ran the requested real retrieval tests. The test used local temporary 
 - [x] Stage 5.2b: Run the [private read-only plan preview](../security/prepare-posture-monitor.py) in AWS. Both IAM policies and template validation passed.
 - [x] Stage 5.3a: [Install and verify the monitor](../security/deploy-posture-monitor.py) with the schedule and notifications off. Actual AWS verification passed.
 - [x] Stage 5.3b: [Test the installed Lambda](../security/test-posture-monitor.py) using healthy and unsafe simulated results; verify the metric and logs in AWS.
-- [ ] Stage 5.3c1a: [Enable only the hourly schedule](../security/activate-posture-schedule.py), leaving alarm actions off.
+- [x] Stage 5.3c1a: [Enable only the hourly schedule](../security/activate-posture-schedule.py), leaving alarm actions off. Actual AWS activation passed.
 - [ ] Stage 5.3c1b: Verify a real scheduled invocation, healthy metric and safe log.
 - [ ] Stage 5.3c2: Enable alarm actions, test the email alert and confirm delivery. Integrate application-specific events later.
 
@@ -488,8 +488,8 @@ The installation script checks the private plan fingerprint and exact template, 
 
 Run the installed checker twice: a normal check should confirm all 12 settings and publish a healthy metric (1); a deliberately simulated unsafe result should return FAIL without changing real security settings or publishing a false failure metric. Read back the real healthy metric and both safe status logs in CloudWatch. Local syntax and 11/11 mocked test scenarios passed. The owner ran both real Lambda invocations in AWS. All 12 actual checks were healthy in the normal run. The simulated unsafe run returned FAIL as expected. CloudWatch showed one healthy metric sample and both exact safe status log events. The stack, schedule and alarm configuration were rechecked: the schedule and notifications remained off. No source file, permission policy or live app was changed. The simulated result tests the failure reporting path, not a real attack or unauthorized S3 modification. Email delivery and scheduled execution will be tested separately.
 
-### Stage 5.3c1 schedule activation (pending)
+### Stage 5.3c1 schedule activation (enabled; scheduled run pending)
 
-Use the original CloudFormation template and turn on only the schedule parameter. Check that the same eight resources still exist and the alarm actions stay disabled. The schedule runs each hour at minute 15 UTC (minute 45 IST). Wait for its natural hourly run; verify the Scheduler invocation-attempt metric, the Lambda's scheduled healthy log and the matching healthy metric. Only then enable and test notifications. The activation script passed local syntax and nine simulated safety/readback cases; actual activation and the first scheduled run are pending.
+Use the original CloudFormation template and turn on only the schedule parameter. Check that the same eight resources still exist and the alarm actions stay disabled. The schedule runs each hour at minute 15 UTC (minute 45 IST). Wait for its natural hourly run; verify the Scheduler invocation-attempt metric, the Lambda's scheduled healthy log and the matching healthy metric. Only then enable and test notifications. The activation script passed local syntax and nine simulated safety/readback cases; actual activation passed in AWS. CloudFormation reached UPDATE_COMPLETE with the same eight physical resources and approved template. The hourly schedule was verified ENABLED; alarm actions remained DISABLED. The first scheduled run and email delivery still need to be verified.
 
 References: [Lambda pricing](https://aws.amazon.com/lambda/pricing/), [EventBridge pricing](https://aws.amazon.com/eventbridge/pricing/), [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/), [S3 pricing](https://aws.amazon.com/s3/pricing/), [SNS pricing](https://aws.amazon.com/sns/pricing/).
