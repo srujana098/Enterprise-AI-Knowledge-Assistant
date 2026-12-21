@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 6.2, verify the development chatbot and actual private configuration. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original main-branch chatbot and live IAM policy are unchanged.**
+**Current checkpoint: Stage 6.3a, test the secure candidate with real AWS requests. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original main-branch chatbot and live IAM policy are unchanged.**
 
 Status words have a fixed meaning:
 
@@ -32,7 +32,7 @@ Status words have a fixed meaning:
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
 | 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
-| 6. Connect the protections to the app | In progress: private AWS preview passed and secure development app built; real configuration and AWS integration tests pending. |
+| 6. Connect the protections to the app | In progress: private AWS preview and actual configuration verification passed; real AWS requests and live deployment pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -509,8 +509,9 @@ The app needs read-only access to three exact S3 objects to check current bytes 
 
 - [x] Stage 6.1: [Read-only integration preview](../security/prepare-app-integration.py): verify signed source, version 2 guardrail, logging, profile, old IAM policy and 26 proposed permission simulations; keep configuration and rollback files private. Actual AWS preview passed.
 - [x] Stage 6.2a: Implement the secure app on the development branch and pass local mocked tests.
-- [ ] Stage 6.2b: [Verify the actual private configuration and rerun the local candidate tests](../security/verify-app-candidate.py). Keep the original app working.
-- [ ] Stage 6.3: Test the candidate with real scoped AWS permissions before replacing the main deployment; preserve rollback and private configuration.
+- [x] Stage 6.2b: [Verify the actual private configuration and rerun the local candidate tests](../security/verify-app-candidate.py). Actual signed configuration and 36/36 local tests passed in CloudShell.
+- [ ] Stage 6.3a: [Test the candidate with a temporary restricted role](../security/test-app-aws.py). Real AWS results and cleanup must pass before deployment.
+- [ ] Stage 6.3b: Deploy the tested candidate with private settings and a rollback plan; verify final live permissions.
 - [ ] Stage 6.4: Connect application-safe monitoring and review final app IAM drift checks.
 
 The new preview script passed local Python syntax, policy structure, wildcard rejection, case coverage and private TOML generation checks. Actual AWS preview passed. All three S3 documents matched the signed record; Guardrail version 2, raw logging setting and three inference destinations matched; the original application IAM policy was unchanged with three unused version slots. Access Analyzer reported zero findings and 26/26 simulations passed. The private configuration, candidate policy and rollback copy were saved in CloudShell. No existing resources or policies were changed.
@@ -526,3 +527,11 @@ Limitations: guardrails may miss attacks or reject safe requests; the strict sco
 No new control is claimed to be connected to the live chatbot yet.
 
 References: [ApplyGuardrail](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html), [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html), [S3 GetObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html).
+
+### Stage 6.2b: Actual private configuration (passed in CloudShell)
+
+The owner verified the private settings and candidate policy against their approved fingerprints. The actual signed record, trusted public key pins and application settings passed verification using cryptography 50.0.2. All 36 local tests passed and the AWS Python SDK was available. These are local tests with the actual private configuration, not real Bedrock requests. No source objects, live app settings or IAM policies changed.
+
+### Stage 6.3a: Real candidate test (pending AWS results)
+
+Create one temporary IAM role that trusts only the approved lab user and has the exact candidate policy. Use a 15-minute STS session. Verify the role and policy before use. Test three normal AWS questions, one harmless prompt override, a fake access key, a fake email address, one unrelated question, and two denied S3 read operations (bucket listing and an explicit old object version). Do not print private text, keys or resource identifiers. Stop on the first failed case; remove the temporary role even when a test fails. A private receipt allows cleanup if interrupted. All 13 local simulated test-runner checks and Python syntax passed; real AWS execution and role deletion are pending. Only test usage can incur extra charges; no additional recurring resource is intended. The original app and deployment user policy are not modified by this test.
