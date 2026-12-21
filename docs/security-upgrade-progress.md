@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 5.2, read-only deployment preview pending in AWS. The owner approved the low-cost design and SNS reuse. Stage 5.1 passed in AWS. Stage 4 standalone checks are complete; live app integration is pending.**
+**Current checkpoint: Stage 5.3a, install the monitor in test-only mode. Stage 5.2 passed in AWS. Stage 4 standalone checks are complete; live app integration is pending.**
 
 Status words have a fixed meaning:
 
@@ -31,7 +31,7 @@ Status words have a fixed meaning:
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
-| 5. Security monitoring | In progress: AWS audit passed and owner approved design; read-only deployment preview pending. |
+| 5. Security monitoring | In progress: AWS deployment preview passed; installation in test-only mode is pending. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
@@ -442,8 +442,10 @@ The owner ran the requested real retrieval tests. The test used local temporary 
 
 - [x] Stage 5.1: Run the [read-only monitoring audit](../security/review-monitoring-prerequisites.py) and review the output.
 - [x] Stage 5.2a: Agree on the SNS destination, hourly checks and estimated cost.
-- [ ] Stage 5.2b: Run the [private read-only plan preview](../security/prepare-posture-monitor.py) in AWS. Review both IAM policies and template validation before deployment.
-- [ ] Stage 5.3: Configure and test the approved project-specific monitor, normal and unsafe simulated states, and alert delivery; integrate application-specific events later.
+- [x] Stage 5.2b: Run the [private read-only plan preview](../security/prepare-posture-monitor.py) in AWS. Both IAM policies and template validation passed.
+- [ ] Stage 5.3a: [Install and verify the monitor](../security/deploy-posture-monitor.py) with the schedule and notifications off.
+- [ ] Stage 5.3b: Test the installed Lambda using healthy and unsafe simulated results; check the safe metric and logs.
+- [ ] Stage 5.3c: Enable the schedule and alert actions only after tests pass; verify scheduled execution and email delivery. Integrate application-specific events later.
 
 The audit inspects the existing project dashboard and model log settings, alarm/topic candidates and confirmed subscription counts, recent CloudTrail management-event evidence, signing key status, current budget definitions and possible existing project monitoring resources. It does not print subscription email addresses, raw event records, resource ARNs, full log text or private project records. It does not send an alert or change AWS. A topic name match is only a candidate, not permission to publish. Budget values can be delayed and are not a hard cap. The script passed local syntax, four mocked scenarios, and the actual AWS audit below.
 
@@ -466,7 +468,7 @@ References: [EventBridge Scheduler](https://docs.aws.amazon.com/eventbridge/late
 
 The read-only monitoring audit passed. CloudTrail event history supplied management-event evidence even though there was no non-shadow trail in the results. It does not establish data-event audit coverage. Reported budget spend can lag, and the newly created KMS key has a recurring charge even if the reported value is currently zero. No AWS resources or settings changed.
 
-### Stage 5.2 approved design and cost (AWS preview pending)
+### Stage 5.2 approved design and cost (AWS preview passed)
 
 Use one small hourly Lambda checker with EventBridge Scheduler, one standard custom CloudWatch metric (1 = healthy, 0 = failed), one standard CloudWatch alarm that treats missing check data as a problem, seven-day retention for the new safe checker log group, and the existing approved project SNS topic. Preserve the existing dashboard and alarm. An ALARM transition notifies the owner; a recovery to OK can notify the owner that the check recovered. The Lambda does not need permission to publish to SNS directly.
 
@@ -474,6 +476,10 @@ Check the project's exact S3 source settings, approved document fingerprints and
 
 Estimate for hourly monitoring (up to 744 scheduled runs in a 31-day month): about USD 0.40–0.50/month at normal low usage before free-tier allowances and taxes, mainly one standard custom metric and one standard alarm, plus small compute, S3 requests, safe logs and alerts. This is an estimate rather than a spending limit. Existing KMS key storage is USD 1/month plus applicable usage; the original dashboard, Bedrock/S3 and other account usage are separate. No new monitoring resources have been created yet.
 
-The preview checks the signed document record, current source files, Guardrail version, logging setting, signing key and existing notification topic. It prepares a private CloudFormation template for eight resources. The schedule and alarm actions start disabled. AWS IAM Access Analyzer checks both new roles' permission policies, and CloudFormation validates the template. The template contains account-specific settings and stays in CloudShell, not GitHub. Local Python syntax and template checks passed, along with 10/10 simulated Lambda tests (not actual AWS tests). AWS preview results are still pending.
+The preview checks the signed document record, current source files, Guardrail version, logging setting, signing key and existing notification topic. It prepares a private CloudFormation template for eight resources. The schedule and alarm actions start disabled. AWS IAM Access Analyzer checks both new roles' permission policies, and CloudFormation validates the template. The template contains account-specific settings and stays in CloudShell, not GitHub. Local Python syntax and template checks passed, along with 10/10 simulated Lambda tests (not actual AWS tests). The owner ran the preview in AWS. All three source files matched the signed record; the existing topic and its one confirmed email were verified. IAM Access Analyzer reported zero errors, warnings or other findings for both roles. CloudFormation accepted the eight-resource template. The plan was saved privately with a SHA-256 fingerprint. The preview made no AWS changes.
+
+### Stage 5.3a installation (pending)
+
+The installation script checks the private plan fingerprint and exact template, confirms the AWS account and SNS destination, and stops if a proposed resource name already exists. It creates one stack with the hourly schedule and alarm actions turned off. It then checks the eight resources, IAM roles, Lambda settings, schedule, alarm and seven-day log retention. Local syntax and mocked safety/readback checks passed. The real AWS installation and tests are still pending. This step creates resources which may incur charges; it does not change the original application or its IAM policy.
 
 References: [Lambda pricing](https://aws.amazon.com/lambda/pricing/), [EventBridge pricing](https://aws.amazon.com/eventbridge/pricing/), [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/), [S3 pricing](https://aws.amazon.com/s3/pricing/), [SNS pricing](https://aws.amazon.com/sns/pricing/).
