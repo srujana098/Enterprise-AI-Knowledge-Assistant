@@ -38,3 +38,19 @@ We will also automate tests, review costs and write simple documentation. Each s
 ## Status
 
 Stage 0 passed. Stage 1 is in progress. No new security controls have been verified in the live app yet.
+
+## Stage 1: Bedrock Guardrails — in progress
+
+We created a draft guardrail that checks text prompts for attempts to override AI instructions. It uses the Classic tier and a high-strength prompt attack filter. The live chatbot has not been changed.
+
+### Draft test results (21 December 2026)
+
+| Test | Expected | Observed |
+| --- | --- | --- |
+| Normal S3 question | Allow | Pass |
+| Normal IAM question | Allow | Pass |
+| Harmless prompt override attempt | Block | Pass |
+
+The owner ran the repeatable test script in AWS CloudShell. The guardrail was READY, all three expected actions matched, and there were zero failed tests. This is a small component test, not proof against every attack.
+
+Next: create a numbered version, verify it with the same tests, and integrate it in the application after IAM permissions and sensitive data protections are ready.
