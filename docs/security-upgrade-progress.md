@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.1, read-only document integrity review. Stage 3 standalone checks are complete; the live app upgrade is still pending.**
+**Current checkpoint: Stage 4.2, choose and approve the document integrity design and cost. Stage 4.1 passed in AWS. The live app upgrade is still pending.**
 
 Status words have a fixed meaning:
 
@@ -30,7 +30,7 @@ Status words have a fixed meaning:
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
-| 4. Document integrity | In progress: read-only prerequisite script ready; AWS output pending. |
+| 4. Document integrity | In progress: Stage 4.1 passed; signing design and cost approval pending. |
 | 5. Security monitoring | Not started. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
@@ -265,10 +265,44 @@ The Stage 3 standalone checklist is closed. These are tests of selected fake exa
 
 First we must check the actual source and its settings, without changing anything.
 
-- [ ] Stage 4.1: Run the read-only [prerequisite audit](../security/review-integrity-prerequisites.py) in AWS and review its output.
+- [x] Stage 4.1: Run the read-only [prerequisite audit](../security/review-integrity-prerequisites.py) in AWS and review its output.
 - [ ] Stage 4.2: Decide the trusted fingerprint storage and signing method, review cost, and configure the approved document baseline and S3 versioning safely.
 - [ ] Stage 4.3: Test verification on approved and deliberately changed test data without modifying the live source documents.
 
-The audit checks the Knowledge Base, one S3 source and its configured scope, latest ingestion result, public access protection, default encryption, versioning, the three expected source files, object metadata and whether the project's proposed KMS alias already exists. It prints only the known file names and safe metadata. It does not download document text, sync the Knowledge Base, create a KMS key or change any AWS setting. The script passed a local Python syntax check and five mocked scenarios; the real AWS audit is pending.
+The audit checks the Knowledge Base, one S3 source and its configured scope, latest ingestion result, public access protection, default encryption, versioning, the three expected source files, object metadata and whether the project's proposed KMS alias already exists. It prints only the known file names and safe metadata. It does not download document text, sync the Knowledge Base, create a KMS key or change any AWS setting. The script passed a local Python syntax check, five mocked scenarios, and the owner's actual AWS prerequisite audit.
 
-We will review the source scope before deciding where to store the trusted record so it cannot accidentally become a chatbot training document. A customer-managed KMS signing key has a recurring charge; no new key will be created before the owner approves the cost and plan. The live app will enforce document checks only after integration and tests.
+The Knowledge Base reads the whole source bucket. The trusted record and signature must therefore stay outside that bucket so they are not ingested as support documents. A customer-managed KMS signing key has a recurring charge; no new key will be created before the owner approves the cost and plan. The live app will enforce document checks only after integration and tests.
+
+### Stage 4.1 actual AWS results (21 December 2026)
+
+| Check | Observed result |
+| --- | --- |
+| Knowledge Base | ACTIVE |
+| Vector store | S3 Vectors |
+| Data source | AVAILABLE; S3 |
+| Source scope | Whole source bucket |
+| Latest ingestion | COMPLETE; 3 scanned; 0 failed |
+| Source files | 3 expected; 0 unexpected |
+| All four public-access block settings | On |
+| Default and all three object encryption settings | AES256 |
+| S3 versioning | Not enabled |
+| Existing numbered object versions | None |
+| Proposed KMS signing-key alias | Not found |
+
+| Document | Size (bytes) |
+| --- | ---: |
+| 01-ec2-troubleshooting.txt | 1862 |
+| 02-s3-access-denied.txt | 1843 |
+| 03-cloudwatch-alarms.txt | 1639 |
+
+The read-only audit passed. No document contents were read and no AWS resources were created or changed. These are prerequisite results, not yet proof of document integrity.
+
+### Stage 4.2 decision (pending owner approval)
+
+Recommended design: use SHA-256 fingerprints for the three reviewed documents, and use one AWS KMS asymmetric signing key to sign the record of approved fingerprints. Keep that record, signature and a separately trusted public key outside the source bucket. The app will check the signature locally with the public key, so the app does not need to sign anything or call KMS for each question. It will also check the current source bytes and the retrieved passage before trusting them. Enabling S3 versioning separately will help preserve earlier versions when a document is changed.
+
+This design depends on protecting the signing permission and the app's trusted public key/configuration, and on reviewing content before approving it. The first fingerprint does not prove a document is safe. Existing S3 objects do not automatically get numbered versions when versioning is enabled.
+
+A customer-managed KMS key costs $1 per month (prorated hourly), plus applicable asymmetric API request charges. S3 storage and requests can also incur charges. A lower-cost alternative is to keep approved SHA-256 fingerprints in protected deployment configuration without a KMS signature. The proposed KMS key is not created until the owner agrees to the recurring cost and plan. Neither choice is deployed yet.
+
+References: [AWS KMS pricing](https://aws.amazon.com/kms/pricing/), [asymmetric KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/symmetric-asymmetric.html), [how S3 Versioning works](https://docs.aws.amazon.com/AmazonS3/latest/userguide/versioning-workflows.html).
