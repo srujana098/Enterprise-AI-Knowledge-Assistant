@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 3.4, additional sensitive-data tests. Stage 4 has not started.**
+**Current checkpoint: Stage 4.1, read-only document integrity review. Stage 3 standalone checks are complete; the live app upgrade is still pending.**
 
 Status words have a fixed meaning:
 
@@ -29,8 +29,8 @@ Status words have a fixed meaning:
 | 0. Check the existing project | Baseline complete. |
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
-| 3. Private data | In progress: version 2 and logging configuration verified; extra data-type tests pending. |
-| 4. Document integrity | Not started. |
+| 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
+| 4. Document integrity | In progress: read-only prerequisite script ready; AWS output pending. |
 | 5. Security monitoring | Not started. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
@@ -142,7 +142,7 @@ Both the draft and numbered version 2 reached READY. The configuration checks co
 | Fake AWS access key ID in question | Block | Pass | Pass |
 | Fake AWS access key ID in answer | Block | Pass | Pass |
 
-**Result:** 8/8 tests passed on each version. Not every configured data type has been tested yet. Version 1 and the live app were unchanged.
+**Result:** 8/8 tests passed on each version. The later Stage 3.4 tests cover all six configured data types. Version 1 and the live app were unchanged.
 
 Scripts: [configure and test the draft](../security/setup-dlp-draft.py), [save and test version 2](../security/publish-dlp-version.py).
 
@@ -166,7 +166,7 @@ Logs are records of activity. Raw text logging can save full questions and answe
 
 Script: [review logging settings](../security/review-invocation-logging.py). The owner saved a private configuration backup. We did not read log contents, delete records or change AWS logging settings.
 
-**Next decision:** Raw model logging applies across supported calls in this AWS account and region. We need the owner's approval to turn text logging off, because the existing dashboard has a log-query widget and other workloads may depend on it. We plan to use safe security events and metrics instead of recording full questions and answers.
+**Decision made:** The owner approved turning text logging off after the dependency review and safe dashboard checks. The approved configuration change is verified below. We plan to use safe security events and metrics instead of recording full questions and answers.
 
 The original app stores and displays chat text before the new checks. Later, we will check questions before display and model use, check retrieved content and citations, and avoid writing private text to application logs.
 
@@ -178,7 +178,7 @@ The original app stores and displays chat text before the new checks. Later, we 
 - [x] Stage 3.3b: Check possible other dashboard and Bedrock workload dependencies.
 - [x] Stage 3.3c: Prepare and verify a privacy-safe monitoring replacement; owner approved the regional logging change.
 - [x] Stage 3.3d: Apply the approved change and verify logging configuration, without deleting existing records.
-- [ ] Stage 3.4: Add standalone tests for the configured data types not yet individually exercised (AWS secret key, password, card number, and remaining input/output paths). Use fake examples only.
+- [x] Stage 3.4: Test all six configured data types in both directions using fake examples. All 12 cases passed.
 
 The added test coverage is needed because successful tests for one data type do not prove that another type is blocked or masked. The owner will not be asked to make a technical decision without a clear recommendation and impact summary.
 
@@ -186,11 +186,10 @@ Dependency review script: [check logging dependencies](../security/check-logging
 
 ## Remaining roadmap
 
-1. Finish Stage 3 component and logging checks before starting Stage 4.
-2. Build and test document integrity.
-3. Build and test safe security monitoring and alerts.
-4. Connect the tested controls to the app, move hardcoded resource IDs into configuration, and check the question before displaying or processing it. Deploy the final scoped app policy only with a rollback path.
-5. Test allowed and blocked requests, document integrity, monitoring, costs and the live application. Final status and main-branch release only after verification.
+1. Build and test document integrity (Stage 4).
+2. Build and test safe security monitoring and alerts (Stage 5).
+3. Connect the tested controls to the app, move hardcoded resource IDs into configuration, and check the question before displaying or processing it. Deploy the final scoped app policy only with a rollback path.
+4. Test allowed and blocked requests, document integrity, monitoring, costs and the live application. Final status and main-branch release only after verification.
 
 The original app source on main and security-upgrade was checked and found identical at this audit. The documentation and separate scripts are on security-upgrade; the live app is not yet using the new features.
 
@@ -219,7 +218,7 @@ The next script, [prepare safe dashboard](../security/prepare-safe-dashboard.py)
 
 The new widgets show region-wide request counts, latency, errors and throttles using AWS-provided metrics. They do not store questions or answers and do not claim to count only our chatbot's requests. Project-specific security events will be added in Stage 5 and integrated later. No new dashboard, custom metric, alarm or model invocation is created by the script. CloudWatch usage can still incur charges.
 
-Local syntax and mocked tests passed for preview, update, repeat, missing data and changed dashboard scenarios. Actual AWS metric data and the dashboard update have now been verified as recorded below. Raw text logging remains enabled until the approved change is executed.
+Local syntax and mocked tests passed for preview, update, repeat, missing data and changed dashboard scenarios. Actual AWS metric data and the dashboard update have now been verified as recorded below. The approved logging change was later applied and verified in Stage 3.3d.
 
 ### Stage 3.3c test results (21 December 2026)
 
@@ -237,8 +236,39 @@ The script passed local syntax and mocked preview, change, repeat, configuration
 
 The preview passed. The owner ran the approved update. The API readback confirmed text data delivery is false; audio, image, embedding and video data delivery also remain false. All other logging configuration fields were unchanged. The existing CloudWatch dashboard, log group and 14-day retention were preserved. No log contents were read or deleted. This is a configuration-level check, not an end-to-end test of the upgraded app.
 
-### Stage 3.4 full configured data-type coverage (pending actual AWS tests)
+### Stage 3.4 full configured data-type coverage (verified)
 
 The [additional coverage script](../security/test-sensitive-data-coverage.py) tests all six configured data types in both directions, for 12 cases. It verifies that the expected sensitive information rule was observed and that private example values are not present in the output. For the example AWS access key ID, the built-in detector or the extra access key ID pattern can provide matching evidence; the script reports which was observed. All examples are fake or published test values.
 
-The script checks that version 2 is READY, the intended configuration is unchanged and regional text data delivery is off. It sends 12 small requests to the standalone ApplyGuardrail API, not the generation model. Guardrail usage can incur small charges. The local syntax check and mocked checks passed. We will record the real AWS results before closing the standalone Stage 3 work; the application integration and broader tests still belong to Stages 6 and 7.
+The script checks that version 2 is READY, the intended configuration is unchanged and regional text data delivery is off. It sends 12 small requests to the standalone ApplyGuardrail API, not the generation model. Guardrail usage can incur small charges. The local syntax check and mocked checks passed. The owner's actual AWS results are recorded below. The application integration and broader tests still belong to Stages 6 and 7.
+
+### Stage 3.4 actual AWS results (21 December 2026)
+
+| Fake data type | Input | Output |
+| --- | --- | --- |
+| Email | Pass | Pass |
+| Phone number | Pass | Pass |
+| AWS access key ID | Pass (built-in detector and extra pattern) | Pass (built-in detector and extra pattern) |
+| AWS secret key | Pass | Pass |
+| Password | Pass | Pass |
+| Credit or debit card number | Pass | Pass |
+
+**Result:** 12/12 passed. Version 2 was READY, the intended rules were verified, and text delivery was OFF. No guardrail, logging setting or live app setting changed in this test.
+
+The Stage 3 standalone checklist is closed. These are tests of selected fake examples, not a guarantee that all private data will be caught. The live app still needs to use the tested guardrail, protect the displayed sources, and pass end-to-end privacy tests.
+
+## Stage 4: Document integrity
+
+**Problem:** Someone might change a support document. The chatbot might then give an answer based on the changed text.
+
+**Plan:** Make a SHA-256 fingerprint for each approved document. Use a trusted record of those fingerprints to check whether the documents changed. We will also check that retrieved passages match the approved document text before the app trusts them. A fingerprint detects a change; it does not prove that an approved file is safe or correct.
+
+First we must check the actual source and its settings, without changing anything.
+
+- [ ] Stage 4.1: Run the read-only [prerequisite audit](../security/review-integrity-prerequisites.py) in AWS and review its output.
+- [ ] Stage 4.2: Decide the trusted fingerprint storage and signing method, review cost, and configure the approved document baseline and S3 versioning safely.
+- [ ] Stage 4.3: Test verification on approved and deliberately changed test data without modifying the live source documents.
+
+The audit checks the Knowledge Base, one S3 source and its configured scope, latest ingestion result, public access protection, default encryption, versioning, the three expected source files, object metadata and whether the project's proposed KMS alias already exists. It prints only the known file names and safe metadata. It does not download document text, sync the Knowledge Base, create a KMS key or change any AWS setting. The script passed a local Python syntax check and five mocked scenarios; the real AWS audit is pending.
+
+We will review the source scope before deciding where to store the trusted record so it cannot accidentally become a chatbot training document. A customer-managed KMS signing key has a recurring charge; no new key will be created before the owner approves the cost and plan. The live app will enforce document checks only after integration and tests.
