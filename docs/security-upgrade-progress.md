@@ -357,3 +357,7 @@ AWS references: [EC2 status checks](https://docs.aws.amazon.com/AWSEC2/latest/Us
 The owner's CloudShell output confirmed all four SHA-256 checks passed: the EC2, S3 and CloudWatch review copies each matched the digest of the displayed and reviewed text, and the candidate fingerprint record matched its previously printed digest. This establishes consistency with the reviewed copy, not historical authenticity.
 
 The owner chose to compare with separately saved originals before approving the baseline. Stage 4.2b remains open, and signing is paused. No KMS key has been created.
+
+#### Historical-original search (21 December 2026)
+
+The owner searched the CloudShell home directory to five levels for the three exact document filenames, excluding the new private review folders. The command returned no matches. This does not prove that historical copies do not exist elsewhere (for example, on the owner's Windows computer). The original-copy comparison is unresolved. The signing step remains paused at the owner's request; no KMS key has been created.
