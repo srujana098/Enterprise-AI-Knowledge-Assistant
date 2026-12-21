@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 4.2b, content review and exact byte checks passed; owner requests a comparison with independent originals before approval. Stage 4.2a passed in AWS. S3 versioning is enabled and the unsigned candidate record is ready.**
+**Current checkpoint: Stage 4.2b, content review and exact byte checks passed, including a comparison with separately saved Windows files. Final owner approval to sign is pending. Stage 4.2a passed in AWS; S3 versioning is enabled.**
 
 Status words have a fixed meaning:
 
@@ -30,7 +30,7 @@ Status words have a fixed meaning:
 | 1. Guardrails | Component tests passed. Live app connection pending. |
 | 2. IAM | Proposed policy tests passed. Live policy change pending. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
-| 4. Document integrity | In progress: Stage 4.2a passed; S3 versioning enabled and unsigned review copies ready. Owner document review and signature pending. |
+| 4. Document integrity | In progress: versioning enabled; reviewed copies match three separate Windows files. Final approval and signature pending. |
 | 5. Security monitoring | Not started. |
 | 6. Connect the protections to the app | Pending. |
 | 7. Full application and security tests | Pending. |
@@ -361,3 +361,25 @@ The owner chose to compare with separately saved originals before approving the 
 #### Historical-original search (21 December 2026)
 
 The owner searched the CloudShell home directory to five levels for the three exact document filenames, excluding the new private review folders. The command returned no matches. This does not prove that historical copies do not exist elsewhere (for example, on the owner's Windows computer). The original-copy comparison is unresolved. The signing step remains paused at the owner's request; no KMS key has been created.
+
+#### Separate Windows copy comparison (21 December 2026)
+
+The owner searched the Windows Downloads, Documents and Desktop folders. PowerShell returned SHA-256 fingerprints for all three expected filenames from separately saved files in Downloads. Each of the three fingerprints exactly matched the corresponding S3 review-copy fingerprint checked in CloudShell. This comparison confirms the three separate files contain matching bytes; the command did not report creation times, and the evidence does not prove authorship. No private Windows paths, contents, or actual digests are published here.
+
+| Document | Comparison |
+| --- | --- |
+| EC2 troubleshooting | Match |
+| S3 Access Denied | Match |
+| CloudWatch alarms | Match |
+
+The prerequisite comparison requested by the owner is now satisfied. The exact candidate manifest digest and the earlier four checksum checks are still the basis for signing. Final owner approval to sign is pending.
+
+### Stage 4.2c signing script prepared (not executed)
+
+The [guarded signing script](../security/sign-integrity-manifest.py) takes the private review folder and approved candidate record digest. Its preview rechecks the exact reviewed manifest, all three private copies, the current S3 bytes, source configuration and protection settings without creating a key.
+
+Only the approved update mode can create one single-region KMS customer-managed ECC P-256 signing key and project alias. The key's policy explicitly permits the lab IAM identity to sign with ECDSA and SHA-256; the deployed app is not granted signing access. The lab identity also administers the key in this small learning project. The account's actual root identity has limited policy-recovery and key-lifecycle permissions. More separation between key administrators and signers is appropriate in production.
+
+The script writes a private marker before the non-idempotent CreateKey call, disables automatic retries for that call, and stops if a previous creation marker or the alias exists. If the process fails after creation is attempted, do not blindly retry or delete the marker; first reconcile the existing key and its charges. The key configuration, policy, tags and alias are checked before signing. The signature is checked locally with OpenSSL using the public key, and verified artifacts are kept separately from the S3 document source. The private signing key stays in AWS KMS.
+
+Local syntax and eight mocked cases passed, including preview, successful signing flow, changed manifest, changed review copy, changed source bytes, existing marker, existing alias and unexpected key policy. The mock signing flow used real local ECDSA cryptography and also rejected a modified message. This is not a real AWS KMS test. The actual preview, owner approval, KMS key creation, signing and verification remain pending.
