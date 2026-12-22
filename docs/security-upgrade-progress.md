@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — 22 December 2026
 
-**Current checkpoint: Stage 6.3 passed. The secure Streamlit app is running and all three hosted smoke tests passed. The restricted IAM policy v3 is active; v2 and the old code are saved for rollback. Stage 6.4a passed: AWS validated the private 16-check monitoring plan. Stage 6.4b will preview the two proposed resource changes before applying them. The final full audit is still pending.**
+**Current checkpoint: Stage 6 is complete. The secure Streamlit app is running with the restricted IAM policy, and the updated monitor passed its real manual and hourly scheduled tests with 16/16 healthy checks. The original code and IAM v2 are retained for rollback. Stage 7 final application and security audit is now in progress.**
 
 Status words have a fixed meaning:
 
@@ -31,9 +31,9 @@ Status words have a fixed meaning:
 | 2. IAM | Restricted policy v3 active. All 26 actual app principal simulations passed. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Hosted email mask observed; final audit pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Connected to the secure app; checked source excerpts observed. Final audit pending. |
-| 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
-| 6. Connect the protections to the app | Stage 6.3 passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests. Stage 6.4 monitoring integration pending. |
-| 7. Full application and security tests | Pending. |
+| 5. Security monitoring | Updated hourly automation complete: 16/16 manual and scheduled checks passed; existing SNS alerts remain enabled. Earlier SNS test, inbox receipt and recovery verified. |
+| 6. Connect the protections to the app | Stage 6.3 passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests. Stage 6.4 completed: 16/16 manual and real scheduled checks passed. |
+| 7. Full application and security tests | In progress: final hosted cases and current AWS audit pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
 All AWS test results below are based on the owner's CloudShell output. They are not an independent security certification. We do not mark an entire security feature as live until it works in the updated app.
@@ -512,7 +512,7 @@ The app needs read-only access to three exact S3 objects to check current bytes 
 - [x] Stage 6.2b: [Verify the actual private configuration and rerun the local candidate tests](../security/verify-app-candidate.py). Actual signed configuration and 36/36 local tests passed in CloudShell.
 - [x] Stage 6.3a: [Test the candidate with a temporary restricted role](../security/test-app-aws.py). All 9 real AWS tests passed and temporary role deletion verified.
 - [x] Stage 6.3b: Deploy the tested candidate with private settings and a rollback plan; verify final live permissions. All three hosted smoke tests passed.
-- [ ] Stage 6.4: Connect application-safe monitoring and review final app IAM drift checks.
+- [x] Stage 6.4: Connect application-safe monitoring and review final app IAM drift checks. The 16-check monitor passed manual and real scheduled tests.
 
 The new preview script passed local Python syntax, policy structure, wildcard rejection, case coverage and private TOML generation checks. Actual AWS preview passed. All three S3 documents matched the signed record; Guardrail version 2, raw logging setting and three inference destinations matched; the original application IAM policy was unchanged with three unused version slots. Access Analyzer reported zero findings and 26/26 simulations passed. The private configuration, candidate policy and rollback copy were saved in CloudShell. No existing resources or policies were changed.
 
@@ -616,3 +616,9 @@ The owner approved the exact reviewed change set, including a possible short mon
 The [runtime test script](../security/test-final-posture-runtime.py) rechecks the installation, then runs one normal Lambda test and one simulated failure. It verifies both safe log records and a single healthy metric sample. It deliberately avoids the hourly schedule window and does not publish a fabricated failure metric or change a security setting. The separate scheduled-run test checks the actual hourly invocation, 16-check log and healthy CloudWatch metric. Fifteen local simulation tests passed; actual invocation and scheduled evidence are still pending.
 
 **Stage 6.4c manual runtime results (22 December 2026):** The owner ran the verified runtime test script. AWS verified the same eight physical resources, current role and Lambda configuration, application IAM policy and model routing, and enabled schedule and notifications. The normal Lambda invocation returned 16/16 healthy checks. The simulated failure returned the expected failure without publishing a synthetic unhealthy metric. CloudWatch contained both exact safe log records and one healthy metric sample. The manual runtime tests are complete. A real hourly scheduled invocation after these tests is still required to close Stage 6.4c. No security settings were changed.
+
+**Stage 6.4c scheduled result (22 December 2026):** The first read-only check correctly reported that no new run had completed. The owner checked again after the hourly schedule fired. EventBridge Scheduler invocation attempt, exact safe Lambda log, and healthy CloudWatch metric were verified. The real scheduled invocations passed 16/16 checks at 05:45:46 PM IST. The eight physical resources, application IAM policy, model routing, schedule and alarm remained correct. Stage 6.4c and Stage 6 are complete. No additional infrastructure was created.
+
+## Stage 7: Final application and security audit
+
+We will recheck the current app policy with the 26 approved simulation cases, verify the signed application configuration and repeat the local app security tests, review available CloudTrail management event history and budget-reported spend, and test the remaining hosted support and unsafe-input examples. The already verified real 16-check scheduled run is the monitoring evidence. The final audit does not modify any cloud settings or create more infrastructure. The hosted tests make a small number of Guardrail/model calls. Budget alerts are not spending caps; account-level cost reporting is delayed and is not a project-only total. Stage 7 remains in progress until observations are reviewed.
