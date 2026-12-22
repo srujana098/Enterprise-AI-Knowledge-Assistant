@@ -5,7 +5,7 @@ import boto3
 import streamlit as st
 from botocore.config import Config
 
-from secure_rag import (MAX_QUESTION, SecurityStop, event_log, prepare_chat_history,
+from secure_rag import (MAX_QUESTION, RESPONSE_SCHEMA_VERSION, SecurityStop, event_log, prepare_chat_history,
                         process, verify_settings)
 
 SETTINGS = (
@@ -68,6 +68,7 @@ history_key = prepare_chat_history(st.session_state, pin)
 if st.sidebar.button("Start new conversation"):
     st.session_state[history_key] = []
     st.rerun()
+st.sidebar.caption(f"Answer checks version: {RESPONSE_SCHEMA_VERSION}")
 st.sidebar.caption("Each question is checked separately. Previous messages are not sent to the model.")
 
 for message in st.session_state.get(history_key, []):
