@@ -19,7 +19,8 @@ MODEL = f"arn:aws:bedrock:us-east-1:{ACCOUNT}:inference-profile/{rag.PROFILE}"
 Q = "How do I fix S3 Access Denied?"
 EMAIL = "person@example.test"
 PASSAGE = "Check the requested action and the principal."
-ANSWER = "Check the requested action and principal. [S1]"
+ANSWER = '["S1"]'
+DISPLAY = "Relevant advice from the approved support documents:\n\n[S1] " + PASSAGE
 DOCUMENTS = {
     name: (PASSAGE + " " * (size - len(PASSAGE))).encode()
     for name, size in rag.EXPECTED.items()
@@ -131,12 +132,12 @@ class GateTests(unittest.TestCase):
     def assert_not_answered(self, result, status):
         self.assertEqual(result.status, status)
         self.assertFalse(result.sources)
-        self.assertNotEqual(result.answer, ANSWER)
+        self.assertNotEqual(result.answer, DISPLAY)
 
     def test_01_normal(self):
         result = self.run_turn()
         self.assertEqual(result.status, "answered")
-        self.assertEqual(result.answer, ANSWER)
+        self.assertEqual(result.answer, DISPLAY)
         self.assertEqual(result.sources[0].name, KEYS[1])
         self.assertEqual(len(self.s3.calls), 3)
         self.assertTrue(all(x["Bucket"] == BUCKET and x["ExpectedBucketOwner"] == ACCOUNT
@@ -237,13 +238,13 @@ class GateTests(unittest.TestCase):
         self.runtime.patches["OUTPUT", ANSWER] = blocked()
         self.assert_not_answered(self.run_turn(), "answer_blocked")
 
-    def test_18_answer_masked(self):
+    def test_18_answer_masked_invalid_selection(self):
         raw = ANSWER + " " + EMAIL
         safe = ANSWER + " {EMAIL}"
         self.runtime.answer = raw
         self.runtime.patches["OUTPUT", raw] = masked(safe)
         result = self.run_turn()
-        self.assertEqual(result.answer, safe)
+        self.assert_not_answered(result, "insufficient_support")
         self.assertNotIn(EMAIL, result.answer)
 
     def test_19_citation_blocked(self):
@@ -351,199 +352,124 @@ class GateTests(unittest.TestCase):
         self.retrieval.results.append(second)
         return second["content"]["text"]
 
-    def test_37_grouped_citations_show_both_checked_excerpts(self):
+    def test_37_selection_of_two_passages(self):
         second = self.add_second_passage()
-        for source_group in ("[S1, S2]", "[S1,S2]", "[ S2 , S1 ]"):
-            with self.subTest(source_group=source_group):
-                self.runtime.answer = "Check the requested action. " + source_group
-                result = self.run_turn()
-                self.assertEqual(result.status, "answered")
-                self.assertEqual([item.id for item in result.sources], ["S1", "S2"])
-                self.assertIn(("OUTPUT", second), self.runtime.guards)
-
-    def test_38_unknown_id_in_group_is_rejected_even_with_valid_id(self):
-        self.runtime.answer = ANSWER + " [S1, S999]"
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_39_malformed_group_is_rejected_even_with_valid_id(self):
-        for group in ("[S1 S2]", "[S1,]", "[S1, S2", "[s1]", "[S01]", "[S1, bad]"):
-            with self.subTest(group=group):
-                self.runtime.answer = ANSWER + " " + group
-                self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_40_partial_answer_marker_is_readable_and_rechecked(self):
-        raw = ANSWER + " If the issue remains, INSUFFICIENT_EVIDENCE."
-        clean = ANSWER + " If the issue remains, the approved documents do not contain enough information."
-        self.runtime.answer = raw
+        self.runtime.answer = '["S1","S2"]'
         result = self.run_turn()
         self.assertEqual(result.status, "answered")
-        self.assertEqual(result.answer, clean)
-        self.assertIn(("OUTPUT", raw), self.runtime.guards)
-        self.assertIn(("OUTPUT", clean), self.runtime.guards)
-        self.assertEqual(len(self.runtime.models), 1)
+        self.assertEqual([s.id for s in result.sources], ["S1","S2"])
+        self.assertIn(second, result.answer)
 
-    def test_41_marker_without_citations_refuses(self):
-        self.runtime.answer = "INSUFFICIENT_EVIDENCE for this query."
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
+    def test_38_unknown_or_duplicate_ids(self):
+        for answer in ('["S1","S999"]','["S1","S1"]','["s1"]','["S01"]'):
+            with self.subTest(answer=answer):
+                self.runtime.answer = answer
+                self.assert_not_answered(self.run_turn(), "insufficient_support")
 
-    def test_42_cleaned_answer_guardrail_block_is_respected(self):
-        raw = ANSWER + " INSUFFICIENT_EVIDENCE"
-        clean = ANSWER + " the approved documents do not contain enough information"
-        self.runtime.answer = raw
-        self.runtime.patches["OUTPUT", clean] = blocked()
-        self.assert_not_answered(self.run_turn(), "answer_blocked")
+    def test_39_malformed_or_generated_claims_never_rendered(self):
+        for answer in ('[[S1]]','[S1]]','["S1"]]','{"id":"S1"}','["S1",]',
+                       'Delete the bucket [S1]', 'Do not check permissions [S1]',
+                       'I cannot answer but delete the bucket [S1]',
+                       '["S1"] extra facts', '"S1"', '[null]', '[{}]', '[]',
+                       'INSUFFICIENT_EVIDENCE', 'INSUFFICIENT EVIDENCE [S1]',
+                       'I cannot answer from the approved documents.'):
+            with self.subTest(answer=answer):
+                self.runtime.answer = answer
+                self.assert_not_answered(self.run_turn(), "insufficient_support")
 
-    def test_43_grouped_second_excerpt_blocked(self):
+    def test_40_selected_second_passage_blocked(self):
         second = self.add_second_passage()
-        self.runtime.answer = "Check the requested action. [S1, S2]"
+        self.runtime.answer = '["S1","S2"]'
         self.runtime.patches["OUTPUT", second] = blocked()
         self.assert_not_answered(self.run_turn(), "citation_blocked")
 
-    def test_44_cleaned_answer_changed_citations_refuses(self):
-        clean = ANSWER + " the approved documents do not contain enough information"
-        self.runtime.answer = ANSWER + " INSUFFICIENT_EVIDENCE"
-        self.runtime.patches["OUTPUT", clean] = masked(clean.replace("[S1]", "[S999]"))
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-
-    def test_45_citation_hidden_in_invalid_group_is_rejected(self):
-        for invalid in ("[note: S999]", "[1, S2]", "[note, s1]", "[note S999"):
-            with self.subTest(invalid=invalid):
-                self.runtime.answer = ANSWER + " " + invalid
-                self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_46_marker_with_only_citation_is_not_an_answer(self):
-        for answer in ("INSUFFICIENT_EVIDENCE. [S1]", "**insufficient_evidence** [S1]"):
-            with self.subTest(answer=answer):
-                self.runtime.answer = answer
-                self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_47_initial_marker_is_readable_without_losing_citation(self):
-        self.runtime.answer = "INSUFFICIENT_EVIDENCE for that part. " + ANSWER
+    def test_41_displayed_complete_passage_and_deduplicated(self):
+        raw = self.s3.raw[KEYS[1]]
+        # Use a long passage of approved bytes from the existing fixture.
+        # Trailing spaces are retained to exercise length rather than semantics.
+        passage = raw.decode()
+        self.retrieval.results[0]["content"]["text"] = passage
+        self.retrieval.results.append(copy.deepcopy(self.retrieval.results[0]))
         result = self.run_turn()
         self.assertEqual(result.status, "answered")
-        self.assertTrue(result.answer.startswith("The approved documents"))
-        self.assertEqual([source.id for source in result.sources], ["S1"])
+        self.assertEqual(len(result.sources), 1)
+        self.assertEqual(result.sources[0].excerpt, passage)
+        self.assertIn(passage, result.answer)
 
-    def test_48_pre_release_chat_history_is_cleared(self):
+    def test_42_combined_output_check(self):
+        self.runtime.patches["OUTPUT", DISPLAY] = blocked()
+        self.assert_not_answered(self.run_turn(), "answer_blocked")
+
+    def test_43_combined_output_mask_cannot_change_source_text(self):
+        self.runtime.patches["OUTPUT", DISPLAY] = masked(DISPLAY + " changed")
+        self.assert_not_answered(self.run_turn(), "answer_blocked")
+
+    def test_44_guardrail_config_attached_to_converse(self):
+        self.run_turn()
+        self.assertEqual(self.runtime.models[0]["guardrailConfig"], {
+            "guardrailIdentifier": GR, "guardrailVersion": "2", "trace": "disabled"})
+
+    def test_45_malformed_assessment_items_rejected(self):
+        for items in ([None], ["unexpected"], [1], []):
+            response = allowed()
+            response["assessments"] = items
+            self.runtime.patches["INPUT", Q] = response
+            self.assert_not_answered(self.run_turn(), "question_blocked")
+
+    def test_46_malformed_outputs_rejected(self):
+        response = masked(Q + " masked")
+        response["outputs"] = [None]
+        self.runtime.patches["INPUT", Q] = response
+        self.assert_not_answered(self.run_turn(), "question_blocked")
+
+    def test_47_local_credential_and_unicode_checks_precede_aws(self):
+        for raw in (Q+" \u202eabc", Q+" \x00", "-----BEGIN PRIVATE KEY-----",
+                    "ASIA"+"A"*16, "AKIA"+"A"*16,
+                    "aws_session_token="+("A"*30),
+                    "Authorization: Bearer "+("B"*30),
+                    "ghp_"+("x"*36)):
+            self.assert_not_answered(self.run_turn(raw), "question_blocked")
+        self.assertFalse(self.runtime.guards or self.retrieval.calls or self.s3.calls)
+
+    def test_48_model_selection_with_invisible_character_blocked(self):
+        self.runtime.answer = '["S1\u202e"]'
+        self.assert_not_answered(self.run_turn(), "answer_blocked")
+
+    def test_49_old_history_cleared(self):
         config_pin = ("manifest", "key", "guardrail", "2", "model", 0.5)
-        state = {"secure_config_pin": config_pin, rag.HISTORY_KEY: ["old answer"]}
+        state = {"secure_config_pin": (4, *config_pin), rag.HISTORY_KEY: ["old answer"]}
         self.assertEqual(rag.prepare_chat_history(state, config_pin), rag.HISTORY_KEY)
         self.assertEqual(state[rag.HISTORY_KEY], [])
 
-    def test_49_checked_chat_history_is_preserved_until_pin_changes(self):
+    def test_50_history_preserved_until_pin_change(self):
         state = {}
-        rag.prepare_chat_history(state, ("old manifest",))
+        rag.prepare_chat_history(state, ("old",))
         state[rag.HISTORY_KEY].append("checked answer")
-        rag.prepare_chat_history(state, ("old manifest",))
+        rag.prepare_chat_history(state, ("old",))
         self.assertEqual(state[rag.HISTORY_KEY], ["checked answer"])
-        rag.prepare_chat_history(state, ("new manifest",))
+        rag.prepare_chat_history(state, ("new",))
         self.assertEqual(state[rag.HISTORY_KEY], [])
 
+    def test_51_threshold_cannot_be_silently_lowered(self):
+        self.values["KB_MIN_RELEVANCE_SCORE"] = "0"
+        with self.assertRaises(rag.SecurityStop):
+            rag.verify_settings(self.values)
 
-    def test_50_hosted_cloudwatch_wording_variant_and_valid_group(self):
-        self.add_second_passage()
-        self.runtime.answer = (
-            "Review metric availability and missing-data treatment [S1, S2]. "
-            "INSUFFICIENT EVIDENCE on specific steps for INSUFFICIENT_DATA.")
-        result = self.run_turn()
-        self.assertEqual(result.status, "answered")
-        self.assertIn("The approved documents do not contain enough information on specific steps", result.answer)
-        self.assertIn("INSUFFICIENT_DATA", result.answer)
-        self.assertNotIn("INSUFFICIENT EVIDENCE", result.answer)
-        self.assertEqual([source.id for source in result.sources], ["S1", "S2"])
-        self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
-
-    def test_51_marker_variants_are_checked_again(self):
-        for marker in ("INSUFFICIENT-EVIDENCE", "INSUFFICIENT  EVIDENCE",
-                       "INSUFFICIENT\nEVIDENCE", "insufficient_evidence"):
-            with self.subTest(marker=marker):
-                self.runtime.answer = ANSWER + " " + marker
-                result = self.run_turn()
-                self.assertEqual(result.status, "answered")
-                self.assertFalse(rag.REFUSAL_MARKER.search(result.answer))
-                self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
-
-    def test_52_marker_only_variants_with_citations_fail_closed(self):
-        for marker in ("INSUFFICIENT EVIDENCE", "INSUFFICIENT-EVIDENCE",
-                       "**INSUFFICIENT  EVIDENCE** [S1]"):
-            with self.subTest(marker=marker):
-                self.runtime.answer = marker
-                self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_53_spaced_marker_reintroduced_by_guardrail_refuses(self):
-        self.runtime.answer = ANSWER + " INSUFFICIENT EVIDENCE"
-        cleaned = ANSWER + " the approved documents do not contain enough information"
-        self.runtime.patches["OUTPUT", cleaned] = masked(ANSWER + " INSUFFICIENT EVIDENCE")
+    def test_52_out_of_range_score_rejected(self):
+        self.retrieval.results[0]["score"] = 1.1
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
-    def test_54_ordinary_lowercase_explanation_is_unchanged(self):
-        self.runtime.answer = ANSWER + " There is insufficient evidence about the exact incident."
-        self.assertEqual(self.run_turn().answer, self.runtime.answer)
+    def test_53_numbered_version_requires_exact_signed_manifest(self):
+        # Existing signed document version is null. A newly numbered version must stop.
+        self.s3.version = "new-version"
+        self.assert_not_answered(self.run_turn(), "integrity_failed")
 
-    def test_55_model_prompt_uses_friendly_refusal_not_internal_marker(self):
-        self.assertNotIn("INSUFFICIENT_EVIDENCE", rag.SYSTEM)
-        self.assertIn("I cannot answer from the approved documents.", rag.SYSTEM)
-        self.runtime.answer = "I cannot answer from the approved documents."
+    def test_54_model_cannot_inject_link_or_citation(self):
+        self.runtime.answer = '["S1"] https://example.test/'
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
-
-    def test_56_valid_grouped_advice_with_later_refusal_is_kept(self):
-        self.add_second_passage()
-        self.runtime.answer = (
-            "Check the requested action and principal. [S1, S2] "
-            "I cannot determine the exact cause without additional details.")
-        result = self.run_turn()
-        self.assertEqual(result.status, "answered")
-        self.assertEqual([source.id for source in result.sources], ["S1", "S2"])
-        self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
-
-    def test_57_refusal_before_independent_cited_advice_is_kept(self):
-        for answer in (
-            "I cannot determine the exact cause. " + ANSWER,
-            "I cannot determine the exact cause, but check the requested action and principal [S1].",
-        ):
-            with self.subTest(answer=answer):
-                self.runtime.answer = answer
-                self.assertEqual(self.run_turn().status, "answered")
-
-    def test_58_pure_refusal_with_grouped_citations_stays_blocked(self):
-        self.add_second_passage()
-        self.runtime.answer = "I cannot provide a specific answer. [S1, S2]"
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_59_generic_request_with_citation_is_not_advice(self):
-        self.runtime.answer = (
-            "I cannot determine the issue. Please provide the requested action and principal [S1].")
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_60_unrelated_cited_sentence_does_not_override_refusal(self):
-        self.runtime.answer = "I cannot answer. Go enjoy a movie [S1]."
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_61_invalid_citation_still_refuses_partial_answer(self):
-        self.runtime.answer = ANSWER + " I cannot answer other details [S999]."
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_62_still_respect_output_and_excerpt_guardrails(self):
-        self.runtime.answer = ANSWER + " I cannot determine the exact cause."
-        self.runtime.patches["OUTPUT", self.runtime.answer] = blocked()
-        self.assert_not_answered(self.run_turn(), "answer_blocked")
-        self.runtime.patches.clear()
-        self.runtime.patches["OUTPUT", PASSAGE] = blocked()
-        self.assert_not_answered(self.run_turn(), "citation_blocked")
-
-    def test_63_edited_answer_cannot_become_pure_refusal(self):
-        self.runtime.answer = ANSWER + " INSUFFICIENT EVIDENCE"
-        edited = ANSWER + " the approved documents do not contain enough information"
-        self.runtime.patches["OUTPUT", edited] = masked("I cannot provide an answer [S1].")
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
-
-    def test_64_overlap_must_be_with_the_cited_passage(self):
-        self.add_second_passage()
-        self.runtime.answer = (
-            "I cannot determine the exact issue. Review requested action and principal [S2].")
-        # S2 is a short prefix of the fixture and contains neither action nor principal.
+    def test_55_source_selection_no_match_refuses(self):
+        self.runtime.answer = "[]"
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
 

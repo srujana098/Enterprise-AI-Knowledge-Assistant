@@ -13,3 +13,15 @@ __pycache__/
 *.key
 
 .DS_Store
+# Private review artifacts and deployment configuration
+secrets.toml
+app-security-secrets.toml
+*policy-backup.json
+*private-config*
+enterprise-ai-*-plan-*/
+enterprise-ai-integrity-review-*/
+enterprise-ai-script-repair-*/
+enterprise-ai-*-backup.json
+*.p12
+*.pfx
+*.credentials

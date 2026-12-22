@@ -4,6 +4,12 @@
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (ask the owner for access) · [Security test record](docs/security-upgrade-progress.md) · [Project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
+## Version 5 security hardening (candidate)
+
+The working hosted demo was last verified as Version 4. This branch contains a proposed upgrade. The AI selects checked passages instead of inventing extra wording. The app has stronger private-data checks and a small request limit. The new IAM policy and monitor changes need live verification before deployment.
+
+[What changed and what still needs testing](docs/hardening-review.md) · [Security screenshot checklist](screenshots/security/README.md)
+
 ## 1. Why did I build this?
 
 A cloud engineer may have many support notes. Finding the right answer takes time.
@@ -83,7 +89,7 @@ The project uses `us-east-1` and the approved Nova Micro cross-region inference 
 
 **Latest owner-observed verification: 22 December 2026.**
 
-The app uses Answer Checks Version 4. All five protections are installed and tested. The final read-only verification of the project passed.
+The last owner-verified hosted app used Answer Checks Version 4. All five protections are installed and tested. The final read-only verification of the project passed.
 
 | Test | Observed result |
 | --- | --- |
@@ -137,7 +143,7 @@ The hosted app uses Streamlit Community Cloud (Python 3.12, branch `main`, file 
 
 ## 9. Screenshots
 
-These screenshots show the original build, before the security upgrade.
+These screenshots show the original build, before the security upgrade. Three images have been redacted to reduce unnecessary privacy exposure. The original copies may still exist in Git history. New security screenshots will be added only after they are captured and reviewed.
 
 | Knowledge Base | Chatbot answer |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 These 22 screenshots show how the original AWS chatbot was built and tested. They are earlier captures, not a check of today's AWS settings. The security upgrade has its own [test record](../docs/security-upgrade-progress.md).
 
-Click any picture name to open it.
+Click any picture name to open it. Three original screenshots have been redacted; prior commits may still contain the unredacted versions. See the [security screenshot checklist](security/README.md) for the new evidence.
 
 - [How many times the AI model was called](01-cloudwatch-nova-micro-invocations.webp)
 - [How long the AI model took to respond](02-cloudwatch-nova-micro-latency.webp)

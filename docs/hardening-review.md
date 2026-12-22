@@ -1,0 +1,35 @@
+# Final security hardening — candidate version 5
+
+This branch is a proposed upgrade to the working Version 4 demo. It was tested locally using fake AWS responses. It has not yet been installed on the live chatbot or AWS account.
+
+## What changed?
+
+- The AI chooses approved passages. The app displays the checked passage text, not new claims written by the AI. This prevents the tested made-up claim and malformed citation cases. It can still choose the wrong passage or omit useful context.
+- Duplicate passages are removed. Full checked passages are shown, so a short preview cannot hide the useful part.
+- Unexpected Guardrail response items, invisible control characters, and common credential patterns are rejected. AWS Guardrails still check user questions, retrieved passages, model selections and displayed content.
+- Model requests include Guardrail version 2. A proposed IAM policy will require this exact version. The policy is NOT active yet.
+- A shared in-memory limit allows three requests in a rolling minute, 30 in a rolling 24 hours, and one in-flight request per server process. It is not a hard AWS cost cap; restarts or multiple workers can reset or multiply the limit.
+- A signed record can now approve different byte lengths and numbered versions of the same three document names. Existing version and fingerprint checks remain strict. Changes still need an owner-approved record, re-sync, updated private settings and monitor reconciliation; old provisioning scripts assume the original baseline.
+- An old test script is retired. Private file ignore rules and automated offline tests and dependency-audit workflow are added. Dependency scan results are not yet verified.
+- Three old screenshots have been redacted. Earlier Git commits may still contain the original images; history was not rewritten.
+
+## Verified locally
+
+Run `python -m unittest discover -s tests -v`. No real AWS requests are made by these tests. Version 4 free-form answer tests are superseded by tests of the new selection-only response format. The historical Version 4 test record remains in the repository history.
+
+## Remaining owner-side checks
+
+1. Read-only review with `security/preview-v5-hardening.py`. Review any problems, not just the count of passing checks.
+2. Run the bounded lab test with `security/test-v5-candidate.py` after approving the small usage cost.
+3. Test the new IAM permissions under a temporary restricted role before changing the live policy. Check cross-region model routing; AWS documents the `bedrock:GuardrailIdentifier` condition key. Confirm all other old denied and allowed cases still hold.
+4. Review source bucket external access, service and key policies, app credential lifecycle, and monitor coverage. Avoid new paid infrastructure without budget approval. The current live monitor expects the old app IAM policy fingerprint; reconcile its approved template before activating a new policy.
+5. Confirm the automated CI dependency and test job completes successfully. Fix any findings. Do not interpret local tests as a full vulnerability scan.
+6. Deploy from a verified commit only after the owner agrees to the coordinated cutover and rollback plan. Test the private hosted app and scheduled monitor. Keep the original working version for rollback.
+
+AWS advises temporary workload credentials when supported. The current private Streamlit deployment has a restricted long-term IAM user. Do not change or expose the keys until a supported migration/rotation plan is validated.
+
+[AWS Guardrail enforcement documentation](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html) · [AWS IAM best practices](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html)
+
+## Evidence
+
+See [security screenshot checklist](../screenshots/security/README.md). Do not present planned screenshots or local fake-service tests as cloud deployment proof.
