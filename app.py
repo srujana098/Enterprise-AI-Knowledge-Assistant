@@ -1,191 +1,98 @@
-"""Enterprise AI Knowledge Assistant - Bedrock Knowledge Base RAG."""
-
+"""Enterprise AI Knowledge Assistant — secure RAG development version."""
 import os
-import re
 
 import boto3
 import streamlit as st
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.config import Config
 
-# Use the existing Bedrock resources. No AWS credentials are stored in code.
-AWS_REGION = "us-east-1"
-KNOWLEDGE_BASE_ID = "RHNVCPAZV0"
-INFERENCE_PROFILE_ID = "us.amazon.nova-micro-v1:0"
-NUMBER_OF_RESULTS = 3
+from secure_rag import (MAX_QUESTION, SecurityStop, event_log, process, verify_settings)
 
-# Starting point ONLY, not a universal similarity cutoff. Tune on real queries.
-# You may set KB_MIN_RELEVANCE_SCORE in Streamlit Secrets if necessary.
-MIN_RELEVANCE_SCORE = float(os.environ.get("KB_MIN_RELEVANCE_SCORE", "0.50"))
-NO_SUPPORT_MESSAGE = (
-    "I couldn't find sufficiently relevant information in the Knowledge Base "
-    "to answer that question. Please ask about the available AWS support documents."
+SETTINGS = (
+    "AWS_REGION", "KNOWLEDGE_BASE_ID", "BEDROCK_GUARDRAIL_ID",
+    "BEDROCK_GUARDRAIL_VERSION", "BEDROCK_MODEL_ARN",
+    "APP_INTEGRITY_MANIFEST_B64", "APP_INTEGRITY_SIGNATURE_B64",
+    "APP_INTEGRITY_PUBLIC_KEY_B64", "APP_INTEGRITY_MANIFEST_SHA256",
+    "APP_INTEGRITY_PUBLIC_KEY_SHA256", "KB_MIN_RELEVANCE_SCORE",
 )
 
 
-def answer_is_unsupported(answer: str) -> bool:
-    """Recognize explicit evidence insufficiency, without hiding normal advice.
-
-    Bedrock can cite unrelated excerpts while explaining it cannot answer.
-    Wording varies, so we don't rely on one literal refusal sentence.
-    """
-    text = " ".join(answer.casefold().split())
-    patterns = (
-        r"\b(?:i|we|the model|the assistant)\s+(?:cannot|can't|couldn't|could not|am unable to|is unable to|are unable to)\s+(?:find|determine|provide|answer|verify|identify|infer)\b",
-        r"\b(?:cannot|can't|unable to|could not|couldn't)\s+(?:find|determine|provide|answer)\s+(?:enough|sufficient|relevant|the answer|information)\b",
-        r"\b(?:not enough|insufficient|no sufficient)\s+(?:relevant\s+)?(?:information|data|evidence|context|details)\b",
-        r"\b(?:no|no matching|no relevant)\s+(?:relevant\s+|supporting\s+)?(?:information|documents|sources|results|evidence)\s+(?:is|are|was|were)?\s*(?:available|found|provided|retrieved)?\b",
-        r"\b(?:knowledge base|search results|retrieved results|provided (?:search results|documents|context|sources))\b.{0,230}\b(?:do not|don't|does not|doesn't|cannot|can't|lack|unrelated|irrelevant|insufficient|not relevant|no information)\b",
-        r"\b(?:unrelated|not relevant|irrelevant)\s+to\s+(?:the\s+)?(?:question|request|topic|query|weather|information)\b",
-        r"\b(?:not available|not present|not found|not included|not mentioned)\s+in\s+(?:the\s+)?(?:knowledge base|search results|documents|sources|provided context)\b",
-        r"\b(?:cannot|can't)\s+be\s+(?:answered|determined)\s+from\b",
-    )
-    return any(re.search(pattern, text) for pattern in patterns)
+def config_value(name):
+    value = os.environ.get(name)
+    if value is not None:
+        return value
+    try:
+        return st.secrets.get(name)
+    except Exception:
+        return None
 
 
-def has_sufficient_retrieval_support(retrieval_results: list, threshold: float) -> bool:
-    """Permit generation only when Bedrock retrieval has a likely source.
-
-    Scores are optional and their scale varies with KB configuration. If no
-    scores are returned, rely on the later answer-level safeguard instead.
-    """
-    if not retrieval_results:
-        return False
-    scores = [
-        item["score"]
-        for item in retrieval_results
-        if isinstance(item.get("score"), (int, float))
-    ]
-    return max(scores) >= threshold if scores else True
-
-
-def extract_sources(citations: list) -> list:
-    """Remove duplicate document references from the cited response."""
-    sources = []
-    seen = set()
-    for citation in citations:
-        for reference in citation.get("retrievedReferences", []):
-            location = reference.get("location", {})
-            uri = location.get("s3Location", {}).get("uri", "")
-            source_key = uri or repr(location)
-            if source_key in seen:
-                continue
-            seen.add(source_key)
-            name = uri.rsplit("/", 1)[-1] if uri else "Knowledge Base source"
-            excerpt = reference.get("content", {}).get("text", "")
-            sources.append({"name": name, "excerpt": excerpt[:450]})
-    return sources
+def render_message(message):
+    # Plain text prevents rendering model/user-supplied links or remote images.
+    with st.chat_message(message["role"]):
+        st.text(message["content"])
+        if message.get("sources"):
+            with st.expander("View checked source excerpts"):
+                for source in message["sources"]:
+                    st.text(f"[{source['id']}] {source['name']}")
+                    st.text(source["excerpt"])
 
 
 st.set_page_config(page_title="Enterprise AI Knowledge Assistant", page_icon="🤖")
 st.title("🤖 Enterprise AI Knowledge Assistant")
-st.caption("Powered by Amazon Bedrock & RAG | Deployed on Streamlit Cloud ☁️")
-st.info("Answers come from your existing Amazon Bedrock Knowledge Base.")
+st.caption("Amazon Bedrock · RAG · Cloud security")
+st.info("Ask about the three approved AWS support documents. The assistant checks "
+        "questions, document integrity, answers and source excerpts. It gives advice; "
+        "it cannot change AWS resources.")
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "bedrock_session_id" not in st.session_state:
-    st.session_state.bedrock_session_id = None
+# Verify protected configuration before rendering chat history or accepting input.
+try:
+    values = {k: config_value(k) for k in SETTINGS}
+    if values["KB_MIN_RELEVANCE_SCORE"] is None:
+        values["KB_MIN_RELEVANCE_SCORE"] = "0.50"
+    settings = verify_settings(values)
+except SecurityStop as exc:
+    event_log(exc.event)
+    st.error("Security configuration could not be verified. Please contact the owner.")
+    st.stop()
+except Exception:
+    event_log("configuration_error")
+    st.error("Security configuration could not be verified. Please contact the owner.")
+    st.stop()
+
+history_key = "secure_messages_v1"
+# Never reuse the original app's chat history, which was not security checked.
+pin = (values["APP_INTEGRITY_MANIFEST_SHA256"], values["APP_INTEGRITY_PUBLIC_KEY_SHA256"],
+       settings.guardrail_id, settings.guardrail_version, settings.model_arn, settings.threshold)
+if st.session_state.get("secure_config_pin") != pin:
+    st.session_state[history_key] = []
+    st.session_state["secure_config_pin"] = pin
 
 if st.sidebar.button("Start new conversation"):
-    st.session_state.messages = []
-    st.session_state.bedrock_session_id = None
+    st.session_state[history_key] = []
     st.rerun()
+st.sidebar.caption("Each question is checked separately. Previous messages are not sent to the model.")
 
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.write(message["content"])
-        # Also hide stale, irrelevant references in existing chat history.
-        if message.get("sources") and not answer_is_unsupported(message["content"]):
-            with st.expander("View source documents"):
-                for source in message["sources"]:
-                    st.markdown(f"**{source['name']}**")
-                    if source["excerpt"]:
-                        st.caption(source["excerpt"])
+for message in st.session_state.get(history_key, []):
+    render_message(message)
 
-question = st.chat_input("Ask a question about your AWS documents...")
+question = st.chat_input("Ask about your AWS support documents...", max_chars=MAX_QUESTION)
 if question:
-    st.session_state.messages.append({"role": "user", "content": question})
-    with st.chat_message("user"):
-        st.write(question)
-
-    with st.chat_message("assistant"):
-        with st.spinner("Checking documents and generating an answer..."):
-            try:
-                runtime = boto3.client("bedrock-agent-runtime", region_name=AWS_REGION)
-
-                # PRE-CHECK: Unlike RetrieveAndGenerate, Retrieve returns scores.
-                # Reject low-relevance retrieval before using the generation model.
-                retrieval = runtime.retrieve(
-                    knowledgeBaseId=KNOWLEDGE_BASE_ID,
-                    retrievalQuery={"text": question},
-                    retrievalConfiguration={
-                        "vectorSearchConfiguration": {
-                            "numberOfResults": NUMBER_OF_RESULTS
-                        }
-                    },
-                )
-                results = retrieval.get("retrievalResults", [])
-
-                if not has_sufficient_retrieval_support(results, MIN_RELEVANCE_SCORE):
-                    # A rejected turn must not be included in subsequent model context.
-                    # Start a fresh Bedrock session when the next question is valid.
-                    st.session_state.bedrock_session_id = None
-                    answer = NO_SUPPORT_MESSAGE
-                    sources = []
-                else:
-                    bedrock = boto3.client("bedrock", region_name=AWS_REGION)
-                    profile = bedrock.get_inference_profile(
-                        inferenceProfileIdentifier=INFERENCE_PROFILE_ID
-                    )
-                    request = {
-                        "input": {"text": question},
-                        "retrieveAndGenerateConfiguration": {
-                            "type": "KNOWLEDGE_BASE",
-                            "knowledgeBaseConfiguration": {
-                                "knowledgeBaseId": KNOWLEDGE_BASE_ID,
-                                "modelArn": profile["inferenceProfileArn"],
-                                "retrievalConfiguration": {
-                                    "vectorSearchConfiguration": {
-                                        "numberOfResults": NUMBER_OF_RESULTS
-                                    }
-                                },
-                            },
-                        },
-                    }
-                    if st.session_state.bedrock_session_id:
-                        request["sessionId"] = st.session_state.bedrock_session_id
-
-                    response = runtime.retrieve_and_generate(**request)
-                    answer = response["output"]["text"]
-
-                    # POST-CHECK: suppress citations if the answer itself
-                    # explicitly says there is no support for the requested topic.
-                    if answer_is_unsupported(answer):
-                        sources = []
-                        st.session_state.bedrock_session_id = None
-                    else:
-                        sources = extract_sources(response.get("citations", []))
-                        st.session_state.bedrock_session_id = response.get("sessionId")
-
-                st.write(answer)
-                if sources:
-                    with st.expander("View source documents"):
-                        for source in sources:
-                            st.markdown(f"**{source['name']}**")
-                            if source["excerpt"]:
-                                st.caption(source["excerpt"])
-                else:
-                    st.caption("No supporting Knowledge Base sources for this question.")
-
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": answer, "sources": sources}
-                )
-            except ClientError as error:
-                code = error.response.get("Error", {}).get("Code", "AWS error")
-                st.error(f"AWS request failed: {code}. Check Bedrock permissions and model access.")
-            except (BotoCoreError, KeyError, ValueError) as error:
-                st.error(f"Unable to complete the AWS request: {type(error).__name__}.")
-
-
-   
-                   
+    with st.spinner("Checking your question, documents and answer..."):
+        try:
+            client_settings = Config(connect_timeout=5, read_timeout=90,
+                                     retries={"max_attempts": 1, "mode": "standard"})
+            runtime = boto3.client("bedrock-runtime", region_name=settings.region, config=client_settings)
+            retrieval = boto3.client("bedrock-agent-runtime", region_name=settings.region, config=client_settings)
+            s3 = boto3.client("s3", region_name=settings.region, config=client_settings)
+            turn = process(question, settings, runtime, retrieval, s3)
+        except Exception:
+            event_log("security_check_error")
+            st.error("The assistant could not complete its security checks. Please try again later.")
+        else:
+            # Store and render only the checked result. Never store the raw input.
+            user = {"role": "user", "content": turn.question}
+            assistant = {"role": "assistant", "content": turn.answer, "sources": [
+                {"id": s.id, "name": s.name, "excerpt": s.excerpt} for s in turn.sources]}
+            st.session_state[history_key] = (st.session_state[history_key] + [user, assistant])[-24:]
+            render_message(user)
+            render_message(assistant)
