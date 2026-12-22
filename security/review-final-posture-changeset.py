@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 6.4b1: create and verify a CloudFormation preview; never execute it."""
+"""Stage 6.4b1: re-review the existing CloudFormation preview; never execute it."""
 import argparse
 import hashlib
 import json
@@ -13,7 +13,17 @@ import time
 PREVIEW_PIN = "7f7b3afaee8ab85314e9383b85a17794a2082872d8ca8a4056d3f82dce189f1f"
 REGION = "us-east-1"
 STACK = "enterprise-ai-security-posture"
-EXPECTED = {"MonitorRole": "AWS::IAM::Role", "MonitorFunction": "AWS::Lambda::Function"}
+EXPECTED = {"MonitorRole": "AWS::IAM::Role", "MonitorFunction": "AWS::Lambda::Function",
+            "MonitorSchedule": "AWS::Scheduler::Schedule"}
+# Exact direct changes and reference-only changes observed in the AWS preview.
+# No extra property changes, sources, causes or replacement risks are allowed.
+DIRECT = ("DirectModification", "Static", None)
+EXPECTED_DETAILS = {
+    "MonitorRole": {("Policies", *DIRECT)},
+    "MonitorFunction": {("Code", *DIRECT), ("Environment", *DIRECT), ("Timeout", *DIRECT),
+                        ("Role", "ResourceAttribute", "Dynamic", "MonitorRole.Arn")},
+    "MonitorSchedule": {("Target", "ResourceAttribute", "Dynamic", "MonitorFunction.Arn")},
+}
 PARAMS = {"EnableSchedule": "true", "EnableAlarmActions": "true"}
 
 
@@ -71,7 +81,7 @@ def verify_changes(result, stack_id, name):
             and result["Status"] == "CREATE_COMPLETE" and result["ExecutionStatus"] == "AVAILABLE"
             and not result.get("NextToken"), "Change set is not ready or inventory is incomplete.")
     rows = result["Changes"]
-    require(len(rows) == 2, "Expected only two modified resources.")
+    require(len(rows) == len(EXPECTED), "Expected two direct edits and the one schedule dependency.")
     seen = set()
     for row in rows:
         require(row["Type"] == "Resource", "Unexpected change type.")
@@ -79,10 +89,23 @@ def verify_changes(result, stack_id, name):
         logical = c["LogicalResourceId"]
         require(logical in EXPECTED and logical not in seen and c["ResourceType"] == EXPECTED[logical]
                 and c["Action"] == "Modify" and c.get("Replacement") == "False"
-                and set(c.get("Scope", [])) <= {"Properties"},
+                and set(c.get("Scope", [])) == {"Properties"},
                 "Unexpected resource change or possible replacement. Do not execute.")
+        details = c.get("Details", [])
+        actual = set()
+        for detail in details:
+            target = detail.get("Target", {})
+            require(target.get("Attribute", "Properties") == "Properties"
+                    and target.get("RequiresRecreation") == "Never",
+                    f"Unexpected recreation risk or target attribute in {logical}.")
+            entry = (target.get("Name"), detail.get("ChangeSource"),
+                     detail.get("Evaluation"), detail.get("CausingEntity"))
+            require(entry not in actual, f"Duplicate property change in {logical}.")
+            actual.add(entry)
+        require(actual == EXPECTED_DETAILS[logical],
+                f"Unexpected property change or dependency in {logical}. Do not execute.")
         seen.add(logical)
-    require(seen == set(EXPECTED), "Expected Lambda and IAM role updates only.")
+    require(seen == set(EXPECTED), "Expected Lambda, role and schedule dependency only.")
     # AWS may report either the resolved value or UsePreviousValue for a
     # parameter. Both are safe when the existing value was verified.
     params = result.get("Parameters", [])
@@ -129,26 +152,17 @@ def main():
                      config=Config(connect_timeout=5, read_timeout=60,
                                    retries={"mode":"standard", "total_max_attempts":3}))
     name = "stage6-final-posture-" + args.plan_sha256[:16]
-    # Query existing previews before creating anything. Never execute any.
+    # This retry is review-only. It must reuse the existing named preview.
     rows = []
     for page in c.get_paginator("list_change_sets").paginate(StackName=stack_id):
         rows.extend(page["Summaries"])
     same = [x for x in rows if x["ChangeSetName"] == name]
-    require(len(same) <= 1, "Unexpected duplicate preview name.")
+    require(len(same) == 1, "Expected exactly one existing approved preview; no new preview will be created.")
     require(not any(x["ChangeSetName"] != name and x.get("ExecutionStatus") in ("AVAILABLE", "UNAVAILABLE")
                     and x["Status"] not in ("FAILED", "DELETE_COMPLETE") for x in rows),
             "Another pending change set exists; review before continuing.")
-    if same:
-        change_id = same[0]["ChangeSetId"]
-        print("Reusing the existing named preview; no duplicate created.", flush=True)
-    else:
-        response = c.create_change_set(StackName=stack_id, ChangeSetName=name, ChangeSetType="UPDATE",
-                   TemplateBody=raw.decode(), Parameters=[{"ParameterKey": k, "UsePreviousValue": True} for k in PARAMS],
-                   Capabilities=["CAPABILITY_NAMED_IAM"], ClientToken=name,
-                   Description="Review four additional project posture checks; no resource replacement.")
-        change_id = response["Id"]
-        require(response["StackId"] == stack_id, "Change set belongs to another stack.")
-        print("CloudFormation change set requested; execution is not included.", flush=True)
+    change_id = same[0]["ChangeSetId"]
+    print("Reusing the existing named preview; no duplicate created.", flush=True)
     require(change_id.startswith(f"arn:aws:cloudformation:{REGION}:{account}:changeSet/{name}/"),
             "Unexpected change set ARN.")
     for _ in range(36):
@@ -168,7 +182,8 @@ def main():
     _, alarm = a["verify_enabled"](d, s, old, account, record)
     require(alarm["StateValue"] == "OK", "Current alarm is not OK; stop and review.")
     for logical in changed:
-        print(f"{logical}: MODIFY; replacement=FALSE", flush=True)
+        kind = "reference-only dependency; unchanged schedule template" if logical == "MonitorSchedule" else "approved direct properties"
+        print(f"{logical}: MODIFY; replacement=FALSE; {kind}", flush=True)
     receipt = {"change_set_id": change_id, "change_set_name": name, "stack_id": stack_id,
                "candidate_sha256": args.plan_sha256, "source_plan_sha256": args.old_plan_sha256,
                "resource_sha256": record["resource_sha256"], "changes": changed}
@@ -180,9 +195,9 @@ def main():
         with os.fdopen(os.open(receipt_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
             out.write(encoded)
     print("CloudFormation change set: CREATE_COMPLETE / AVAILABLE.", flush=True)
-    print("Proposed changes: 2 modifications; 0 additions, 0 deletions, 0 replacements.", flush=True)
+    print("Proposed changes: 3 modifications (2 direct edits + 1 reference-only dependency); 0 additions, 0 deletions, 0 replacements.", flush=True)
     print("Private change set receipt SHA-256:", sha(encoded), flush=True)
-    print("Stage 6.4b1 review: PASS. Change set created, NOT executed.", flush=True)
+    print("Stage 6.4b1 review: PASS. Existing change set verified, NOT executed.", flush=True)
     print("Existing 12-check monitor and active alerts remain unchanged.", flush=True)
 
 
