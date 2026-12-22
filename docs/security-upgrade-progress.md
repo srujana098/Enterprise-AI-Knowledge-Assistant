@@ -630,6 +630,13 @@ After merging the prior correction, the owner reported a redacted ImportError on
 
 Version 3 removes the internal refusal marker from model instructions, checks the observed spaced variant and other code-style forms, checks edited output again, and preserves the real AWS state `INSUFFICIENT_DATA` and ordinary lowercase English. It clears version 2 history once. Six new deterministic tests passed, taking the total to 59/59 local tests (55 core and four simulated interface tests). No AWS configuration or source change is required. A Streamlit reboot and version 3 hosted retest are still required. Do not mark the final audit complete.
 
+
+### Stage 7.3: False refusal diagnosis and version 4 candidate (not deployed)
+
+The owner saw version 3 in the hosted sidebar, but its CloudWatch question returned a refusal. The pinned read-only CloudShell diagnostic repeated the failure using the lab identity. Scores were 0.68, 0.60795 and 0.4731 at the unchanged cutoff of 0.50. Two approved CloudWatch passages passed the cutoff; generation completed and there were two valid citations in the refused answer. The stopping path was the broad refusal-phrase/marker check. A marker-only answer cannot also contain two valid citations, so the broad phrase check was the triggered branch. The diagnostic did not print raw answer text; it cannot establish whether the specific generated answer contained substantively useful advice.
+
+The version 4 candidate on a separate branch now distinguishes a pure refusal from a partial answer with independent cited advice. It checks a separate cited clause for meaningful word overlap with its approved source and rejects generic requests, unrelated statements, invalid citations, and pure refusals. This small rule is a conservative relevance check, not a factual verification guarantee. The question, source, output and excerpt Guardrail checks, exact signed source verification, citation ID validation, and 0.50 retrieval cutoff are unchanged. The model instructions and AWS permissions are unchanged. Version 4 clears earlier response history once. All 68/68 deterministic local tests passed (64 core and four simulated interface tests), plus five mocked diagnostic path checks. The candidate has NOT been merged. A bounded real CloudWatch test under the lab identity must pass before a release and subsequent hosted acceptance test. No AWS resources or settings changed during preparation.
+
 ### Current acceptance checklist
 
 - [x] Original installed controls and earlier real scheduled monitoring evidence recorded.
