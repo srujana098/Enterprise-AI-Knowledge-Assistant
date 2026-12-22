@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 6.3b, controlled live deployment. Stage 6.3a passed: 9/9 real AWS tests and temporary role deletion verified. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original main-branch chatbot and live IAM policy are unchanged.**
+**Current checkpoint: Stage 6.3b.3a, approved IAM cutover pending. Stage 6.3a passed: 9/9 real AWS tests and temporary role deletion verified. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original main-branch chatbot and live IAM policy are unchanged.**
 
 Status words have a fixed meaning:
 
@@ -32,7 +32,7 @@ Status words have a fixed meaning:
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
 | 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
-| 6. Connect the protections to the app | In progress: private AWS preview, actual configuration verification and 9/9 restricted real AWS requests passed; live deployment pending. |
+| 6. Connect the protections to the app | In progress: private AWS preview, actual configuration verification and 9/9 restricted real AWS requests passed; v3 is prepared and inactive, owner approved the live cutover. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -556,10 +556,14 @@ The temporary role was deleted. The original live policy was verified unchanged 
 
 First install only the verified non-credential application settings in the existing app's private Streamlit Secrets editor. Keep current AWS credentials private and unchanged, avoid duplicate setting names, and check that the original app still responds. Then agree on the cutover timing and preserve the current GitHub commit, configuration and original IAM policy version for rollback. Apply and verify the exact tested candidate policy and release the candidate code under a controlled plan. A short maintenance window is safer than leaving extra transitional permissions enabled; the owner must approve the timing. Do not claim that the live app is secured until the hosted application and final policy pass checks. No live cutover has happened yet.
 
-#### Stage 6.3b.1: Private settings and original app check
+#### Stage 6.3b.1: Private settings and original app check (owner confirmed)
 
-The owner supplied the original Streamlit chatbot's S3 troubleshooting answer and matching source on 22 December. This confirms the old app is still answering; it does not independently prove every new setting was saved. Confirm private settings were saved before activating the new policy. No credentials or private configuration are included in this repository.
+The owner supplied the original Streamlit chatbot's S3 troubleshooting answer and matching source on 22 December. This confirms the old app is still answering. The owner separately confirmed saving all 11 settings while keeping the existing AWS credentials. The new settings will be verified when the secure hosted app starts. No credentials or private configuration are included in this repository.
 
-#### Stage 6.3b.2: Prepare policy and rollback (pending AWS readback)
+#### Stage 6.3b.2: Prepare policy and rollback (passed in AWS)
 
-The [cutover preparation script](../security/prepare-live-cutover.py) verifies the approved private plan, the 9/9 real-test receipt, temporary role removal, the unchanged original app policy, the signed source, guardrail version 2, logging and model routing. It can preview without changes or create one non-default IAM policy version containing the exact tested policy. It refuses duplicate preparation and preserves the original default version for rollback. It does not activate or delete any policy version. Nine local simulated safety checks and Python syntax passed. AWS execution is pending. The hosted app will be checked after the separate approved live cutover.
+The [cutover preparation script](../security/prepare-live-cutover.py) verifies the approved private plan, the 9/9 real-test receipt, temporary role removal, the unchanged original app policy, the signed source, guardrail version 2, logging and model routing. It can preview without changes or create one non-default IAM policy version containing the exact tested policy. It refuses duplicate preparation and preserves the original default version for rollback. It does not activate or delete any policy version. Nine local simulated safety checks and Python syntax passed. The owner ran the pinned preparation script on 22 December. The real-test receipt, absent temporary role, signed documents and Bedrock settings were verified again. The original v2 policy remained the default. The exact tested candidate was saved as inactive v3, with two policy version slots remaining. No live policy activation, source write or model call occurred. The hosted app will be checked after the separate approved live cutover.
+
+#### Stage 6.3b.3: Live cutover (approved; execution pending)
+
+The owner approved a short maintenance window and confirmed the private settings were saved. The original code is preserved on the `rollback-original-app` branch at the original main commit `c17eebfb0e5ac1bf99fde057451696c5a78ab446`. The [activation script](../security/activate-live-policy.py) rechecks the exact existing v2 and v3 policies, permissions attached to the app user, test receipt and cloud prerequisites. It changes only the default version to v3, verifies the readback and runs 26 simulations on the actual app identity. If activation or simulation fails, it attempts to restore v2 and verifies rollback. No versions are deleted. Eleven local simulated safety checks and syntax passed. Actual v3 activation and merge to main are pending. The original code may briefly be unable to answer after IAM activation, until Streamlit deploys the secure code. Hosted-app testing remains required.
