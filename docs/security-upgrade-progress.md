@@ -30,7 +30,7 @@ Status words have a fixed meaning:
 | 1. Guardrails | Component tests passed; hosted prompt override was blocked. |
 | 2. IAM | Restricted policy v3 active. All 26 actual app principal simulations passed. |
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Hosted email mask observed; final audit pending. |
-| 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
+| 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Connected to the secure app; checked source excerpts observed. Final audit pending. |
 | 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
 | 6. Connect the protections to the app | Stage 6.3 passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests. Stage 6.4 monitoring integration pending. |
 | 7. Full application and security tests | Pending. |
