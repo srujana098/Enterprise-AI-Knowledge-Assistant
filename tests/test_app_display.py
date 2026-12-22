@@ -47,7 +47,7 @@ class AppDisplayTests(unittest.TestCase):
             return process
 
     def test_old_history_not_displayed_and_revision_is_visible(self):
-        self.st.session_state.update(secure_config_pin=self.pin, **{
+        self.st.session_state.update(secure_config_pin=(2, *self.pin), **{
             rag.HISTORY_KEY: [{"role": "assistant", "content": "INSUFFICIENT_EVIDENCE"}]})
         self.run_app()
         self.assertEqual(self.st.session_state[rag.HISTORY_KEY], [])
