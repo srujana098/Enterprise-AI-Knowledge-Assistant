@@ -4,7 +4,7 @@
 
 Built with Amazon Bedrock, Amazon S3, RAG, IAM, Python and Streamlit.
 
-> **Status:** The secure code has passed local and real AWS candidate tests. The restricted IAM policy is active and all 26 actual app-user permission simulations passed. Hosted Streamlit testing is still pending.
+> **Status:** The secure code has passed local and real AWS candidate tests. The restricted IAM policy is active and all 26 actual app-user permission simulations passed. All three hosted smoke tests passed. Final monitoring integration and the full audit are still pending.
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (the owner must invite you first) | [Security upgrade progress](docs/security-upgrade-progress.md) | [All project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
@@ -105,19 +105,19 @@ These checks show the tested examples worked. They are not a guarantee for all q
 
 ## 7. Security upgrade: five extra protections
 
-These five controls have passed component tests, and the new restricted app policy is active. The hosted app still needs end-to-end verification.
+These five controls have passed component tests, and the new restricted app policy is active. The secure app is running and three hosted smoke tests passed. The final audit is still pending.
 
 | Protection | Why we need it | Current status |
 | --- | --- | --- |
-| Bedrock Guardrails | Stop attempts to make the AI ignore its rules. | Version 1: 3/3 component tests passed. |
+| Bedrock Guardrails | Stop attempts to make the AI ignore its rules. | Version 1: 3/3 component tests passed. The active version 2 blocked the hosted prompt override. |
 | IAM least privilege | Give the app only the access it needs. | Active policy: 26/26 preflight and 26/26 actual app-user simulations passed. |
-| Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Hosted app test pending. |
-| Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Live app connection pending. |
+| Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Hosted fake email was hidden. |
+| Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Checked source excerpts appeared in the hosted app; final audit pending. |
 | Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. Final app monitoring checks pending. |
 
-**What did we test?** All 36 local security tests passed. The temporary restricted role passed nine real AWS candidate tests: three normal support questions, a blocked prompt override, a blocked fake access key, a masked fake email, a declined unrelated question, and two denied S3 operations. The temporary role was removed. The first IAM switch was safely rolled back after an incomplete simulation. A read-only diagnosis and improved preflight followed; all 26 hypothetical tests and all 26 actual app-user simulations passed during the second switch. The original policy is preserved for rollback. Hosted application testing remains pending.
+**What did we test?** All 36 local security tests passed. The temporary restricted role passed nine real AWS candidate tests: three normal support questions, a blocked prompt override, a blocked fake access key, a masked fake email, a declined unrelated question, and two denied S3 operations. The temporary role was removed. The first IAM switch was safely rolled back after an incomplete simulation. A read-only diagnosis and improved preflight followed; all 26 hypothetical tests and all 26 actual app-user simulations passed during the second switch. The original policy is preserved for rollback. Three hosted smoke tests passed: a blocked prompt override, a masked fake email with a useful answer, and a normal question with checked sources.
 
-**Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Live application privacy tests are still pending.
+**Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Hosted prompt-block and email-mask tests passed; broader privacy checks remain part of the final audit.
 
 See [the security upgrade progress and test record](docs/security-upgrade-progress.md) and [AWS's guide to model invocation logging](https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html). The tests use fake examples, not real passwords or credentials. No security filter can catch every possible attack.
 
@@ -180,7 +180,7 @@ Do not share real keys in a README, screenshot, code file or chat. The current h
 - The app has no formal load test or production availability guarantee.
 - The secure version uses protected configuration instead of writing AWS resource IDs into the application code.
 - AWS charges can apply. Budget alerts are not spending limits.
-- The new security controls must pass live-app tests before we call the upgrade complete.
+- The three hosted smoke tests passed. We still need the final live-app and monitoring audit.
 
 ## 11. Project screenshots
 
