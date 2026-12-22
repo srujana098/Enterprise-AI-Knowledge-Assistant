@@ -10,12 +10,18 @@ This branch is a proposed upgrade to the working Version 4 demo. It was tested l
 - Model requests include Guardrail version 2. A proposed IAM policy will require this exact version. The policy is NOT active yet.
 - A shared in-memory limit allows three requests in a rolling minute, 30 in a rolling 24 hours, and one in-flight request per server process. It is not a hard AWS cost cap; restarts or multiple workers can reset or multiply the limit.
 - A signed record can now approve different byte lengths and numbered versions of the same three document names. Existing version and fingerprint checks remain strict. Changes still need an owner-approved record, re-sync, updated private settings and monitor reconciliation; old provisioning scripts assume the original baseline.
-- An old test script is retired. Private file ignore rules and automated offline tests and dependency-audit workflow are added. Dependency scan results are not yet verified.
+- An old test script is retired. Private file ignore rules and automated offline tests and dependency-audit workflow are added. The first GitHub dependency scan found one known advisory. It remains a release gate; see below.
 - Three old screenshots have been redacted. Earlier Git commits may still contain the original images; history was not rewritten.
 
 ## Verified locally
 
 Run `python -m unittest discover -s tests -v`. No real AWS requests are made by these tests. Version 4 free-form answer tests are superseded by tests of the new selection-only response format. The historical Version 4 test record remains in the repository history.
+
+## GitHub Actions results
+
+The candidate workflow [run 51116212303](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/runs/51116212303) installed the pinned requirements, reported no incompatible requirements, and passed 71/71 offline tests. The dependency audit found one moderate-severity advisory: [CVE-2026-137940 (Pillow 13.0.0)](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The advisory lists no patched released version as of 22 December 2026. The application does not accept images or use Pillow ImageMath. That reduces the direct exposure to the described crash scenario; it does not remove the affected dependency.
+
+Keep the demo private, do not add image-upload or image-math features, retain the failing security check, and upgrade to a compatible patched release as soon as it is available. Do not ignore the advisory or claim zero vulnerabilities. The separate dependency update workflow can help notice releases. A clean audit and AWS verification remain required for final sign-off.
 
 ## Remaining owner-side checks
 
