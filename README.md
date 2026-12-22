@@ -4,7 +4,7 @@
 
 Built with Amazon Bedrock, Amazon S3, RAG, IAM, Python and Streamlit.
 
-> **Status:** The secure code has passed local and real AWS candidate tests. The restricted IAM policy is active and all 26 actual app-user permission simulations passed. All three hosted smoke tests passed. Final monitoring integration and the full audit are still pending.
+> **Status:** The secure code has passed local and real AWS candidate tests. The restricted IAM policy is active and all 26 actual app-user permission simulations passed. All three hosted smoke tests passed. The updated hourly monitor passed all 16 checks in both manual and real scheduled tests. The final audit is still pending.
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (the owner must invite you first) | [Security upgrade progress](docs/security-upgrade-progress.md) | [All project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
@@ -113,7 +113,7 @@ These five controls have passed component tests, and the new restricted app poli
 | IAM least privilege | Give the app only the access it needs. | Active policy: 26/26 preflight and 26/26 actual app-user simulations passed. |
 | Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Hosted fake email was hidden. |
 | Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Checked source excerpts appeared in the hosted app; final audit pending. |
-| Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. Final app monitoring checks pending. |
+| Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. Updated monitor passed all 16 checks in both manual and real scheduled runs. |
 
 **What did we test?** All 36 local security tests passed. The temporary restricted role passed nine real AWS candidate tests: three normal support questions, a blocked prompt override, a blocked fake access key, a masked fake email, a declined unrelated question, and two denied S3 operations. The temporary role was removed. The first IAM switch was safely rolled back after an incomplete simulation. A read-only diagnosis and improved preflight followed; all 26 hypothetical tests and all 26 actual app-user simulations passed during the second switch. The original policy is preserved for rollback. Three hosted smoke tests passed: a blocked prompt override, a masked fake email with a useful answer, and a normal question with checked sources.
 
@@ -180,7 +180,7 @@ Do not share real keys in a README, screenshot, code file or chat. The current h
 - The app has no formal load test or production availability guarantee.
 - The secure version uses protected configuration instead of writing AWS resource IDs into the application code.
 - AWS charges can apply. Budget alerts are not spending limits.
-- The three hosted smoke tests passed. We still need the final live-app and monitoring audit.
+- The three hosted smoke tests and all 16 scheduled monitoring checks passed. The final audit is still pending.
 
 ## 11. Project screenshots
 
