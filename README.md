@@ -4,7 +4,7 @@
 
 Built with Amazon Bedrock, Amazon S3, RAG, IAM, Python and Streamlit.
 
-> **Status:** The original chatbot works as a small learning project. The secure development version has passed its local tests and all nine real AWS tests using the proposed restricted policy on `security-upgrade`. The live chatbot on `main` is still unchanged.
+> **Status:** The secure code has passed local and real AWS candidate tests. The restricted IAM policy is active and all 26 actual app-user permission simulations passed. Hosted Streamlit testing is still pending.
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (the owner must invite you first) | [Security upgrade progress](docs/security-upgrade-progress.md) | [All project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
@@ -28,28 +28,32 @@ The Knowledge Base has three original sample training documents. They are not of
 
 If the chatbot cannot find enough useful information, it should say so instead of showing unrelated sources.
 
-## 3. How does the original chatbot work?
+## 3. How does the secured chatbot work?
 
 ```mermaid
 flowchart TD
-    U[User asks a question] --> S[Private Streamlit chatbot]
-    S --> B[Boto3: Retrieve]
-    B -->|Find up to 3 passages| K[Bedrock Knowledge Base]
-    D[Three sample documents in S3] --> K
-    K --> Q{Enough relevant information?}
-    Q -->|No| N[Say not enough information]
-    Q -->|Yes| R[RetrieveAndGenerate: search documents and use Nova Micro]
-    R --> O[Answer and sources in Streamlit]
+    U[User asks a question] --> G[Check and mask question]
+    G -->|Allowed| V[Verify signed record and current S3 files]
+    G -->|Blocked| N[Stop safely]
+    V -->|Verified| K[Find up to 3 matching passages]
+    V -->|Failed| N
+    K --> P[Check matching passages and private data]
+    P -->|Enough safe information| M[Nova Micro writes answer from checked passages]
+    P -->|Not enough or unsafe| N
+    M --> A[Check answer and cited excerpts]
+    A -->|Safe| O[Display answer and sources]
+    A -->|Unsafe| N
+    H[Hourly security monitoring] --> C[CloudWatch alarm and SNS email]
 ```
 
-1. The user types a question in Streamlit.
-2. The app asks Amazon Bedrock Knowledge Bases to find up to three matching passages using the `Retrieve` API.
-3. If no matches are found, or all returned numeric relevance scores are below the cutoff (default 0.50), the app does not ask the model to generate an answer. If no numeric scores are returned, the app uses its answer check later.
-4. For a supported question, the app calls `RetrieveAndGenerate`. Bedrock uses the Knowledge Base and the Amazon Nova Micro model to make an answer.
-5. The app shows the answer and short source excerpts. If the answer says that there is not enough information, the app hides the sources.
-6. The user can ask another question or start a new conversation.
+1. The guardrail checks the question before the app displays it or uses it to search.
+2. The app checks that the three approved S3 files still match their signed record.
+3. Bedrock Knowledge Bases finds up to three useful passages. The app checks that each passage belongs to a verified file.
+4. The guardrail checks those passages. If there is enough safe information, Nova Micro writes an answer.
+5. The app checks the answer and cited excerpts before showing them.
+6. A separate hourly monitor checks selected AWS security settings and can send an email alert when the alarm detects a problem.
 
-**RAG means Retrieval-Augmented Generation.** In simple words: find useful information first, then use AI to write the answer. It helps the model use our documents, but it does not guarantee that every answer is correct. The relevance score of 0.50 is a starting value chosen for this project.
+**RAG means Retrieval-Augmented Generation.** Find useful information first, then use AI to write the answer. The relevance score of 0.50 is a starting value, not a guarantee of accuracy. If checks fail, the app stops rather than showing unverified information.
 
 ## 4. AWS services used
 
@@ -59,7 +63,11 @@ flowchart TD
 | Bedrock Knowledge Bases | Finds useful parts of the notes. |
 | Amazon Nova Micro 1.0 | Writes an answer from the information. |
 | Boto3 | Lets Python talk to AWS. |
-| AWS IAM | Controls what the app can access. |
+| AWS IAM | Gives the chatbot only the permissions it needs. |
+| Bedrock Guardrails | Checks questions, passages, answers and shown source text. |
+| AWS KMS | Signs the record of approved documents. |
+| AWS Lambda and EventBridge Scheduler | Run an hourly security check. |
+| Amazon SNS | Sends the monitoring alarm email. |
 | CloudWatch | Helps monitor AWS activity. |
 | AWS Budgets | Sends a cost alert at a set amount. |
 | Streamlit | Shows the chatbot in a browser. |
@@ -88,7 +96,7 @@ These checks show the tested examples worked. They are not a guarantee for all q
 ## 6. Security in the original project
 
 - The app has its own IAM deployment user. It does not need administrator access.
-- The account uses a custom app policy. Some permissions are still broader than we want, so we are improving it.
+- The new restricted app policy replaced the original broader policy. The original version is retained for rollback.
 - Private AWS credentials belong in Streamlit Secrets, not in GitHub.
 - The Streamlit demo is private. This is a sharing setting, not a custom login or per-user document access system.
 - The S3 bucket has all four public-access block settings enabled and default AES-256 encryption, as observed in the Stage 0 check.
@@ -97,17 +105,17 @@ These checks show the tested examples worked. They are not a guarantee for all q
 
 ## 7. Security upgrade: five extra protections
 
-We are building these protections on a separate branch. The live app and its IAM policy are unchanged.
+These five controls have passed component tests, and the new restricted app policy is active. The hosted app still needs end-to-end verification.
 
 | Protection | Why we need it | Current status |
 | --- | --- | --- |
 | Bedrock Guardrails | Stop attempts to make the AI ignore its rules. | Version 1: 3/3 component tests passed. |
-| IAM least privilege | Give the app only the access it needs. | Final proposed policy: 26/26 simulations passed; not applied. |
-| Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Live app connection pending. |
+| IAM least privilege | Give the app only the access it needs. | Active policy: 26/26 preflight and 26/26 actual app-user simulations passed. |
+| Sensitive data protection | Hide contact details and block detected secrets. | Guardrail version 2: 8/8 initial tests and 12/12 private-data tests passed; text logging off. Hosted app test pending. |
 | Document integrity | Check that approved files have not been changed. | Versioning and signature verified; 19/19 verification tests and 3/3 retrieval checks passed. Live app connection pending. |
-| Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. App integration pending. |
+| Security monitoring | Record security events and send alerts. | Standalone monitor complete: hourly checks and alerts enabled, actual scheduled run passed 12/12, test email received, alarm returned to OK. Final app monitoring checks pending. |
 
-Next, connect all five protections to the chatbot. Check questions before displaying them, trust only verified documents, and check answers before showing them. The live app still uses its original code. The private app configuration and restricted candidate permissions were prepared in AWS. The development version has these checks. All 36 local simulated tests passed again in CloudShell using the actual verified private settings. All nine real AWS tests also passed using a temporary role with only the proposed permissions. The three normal support questions worked, the prompt override and fake access key were blocked before retrieval, the fake email was masked, the unrelated question was declined, and two forbidden S3 read operations were denied. The temporary role was removed. The live app still does not use these new checks; controlled deployment and hosted application tests are pending.
+**What did we test?** All 36 local security tests passed. The temporary restricted role passed nine real AWS candidate tests: three normal support questions, a blocked prompt override, a blocked fake access key, a masked fake email, a declined unrelated question, and two denied S3 operations. The temporary role was removed. The first IAM switch was safely rolled back after an incomplete simulation. A read-only diagnosis and improved preflight followed; all 26 hypothetical tests and all 26 actual app-user simulations passed during the second switch. The original policy is preserved for rollback. Hosted application testing remains pending.
 
 **Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Live application privacy tests are still pending.
 
@@ -117,7 +125,7 @@ See [the security upgrade progress and test record](docs/security-upgrade-progre
 
 | File | What it is for |
 | --- | --- |
-| `app.py` | Secure candidate on this branch; original chatbot remains on main. |
+| `app.py` | Chatbot interface; checks content before display. |
 | `secure_rag.py` | Checks the signed documents, questions, model answers and shown sources before use. |
 | `tests/test_secure_rag.py` | 36 local security tests using fake AWS responses. |
 | `requirements.txt` | Python libraries used by the app. |
@@ -127,9 +135,9 @@ See [the security upgrade progress and test record](docs/security-upgrade-progre
 | `docs/security-upgrade-progress.md` | Security work and observed test results. |
 | `screenshots/` | Screenshots of the original implementation. |
 
-## 9. How to run the original app
+## 9. How to run the secured app
 
-The original application is on the main branch. Switch to main before following the original setup below. The new development app also needs the private signed configuration and the newer restricted permissions, which are not yet deployed.
+The code needs a private signed document record, guardrail, existing Knowledge Base, model profile, and the restricted IAM policy. Configure these for your own AWS account. The original code is preserved in the `rollback-original-app` branch.
 
 You need Python 3.12, the AWS CLI, safe AWS authentication, access to an existing Knowledge Base and model, and the right IAM permissions.
 
@@ -144,13 +152,13 @@ aws sts get-caller-identity
 python -m streamlit run app.py
 ```
 
-Use another approved AWS login method if necessary. Running this code does not create a Knowledge Base. To use your own AWS account, you must update the resource identifiers in the code and configure suitable permissions.
+Use another approved AWS login method if necessary. Running this code does not create a Knowledge Base. To use your own AWS account, prepare your own signed record and set the resource identifiers in private configuration. Do not hardcode AWS credentials or private settings in the code.
 
-The development smoke-test script requires a local AWS CLI profile named `bedrock-chatbot-test`. It is a manual test, not a CI pipeline.
+The utility scripts in `security/` help prepare and verify each control. Read their instructions before making AWS changes.
 
-### How the original app is hosted
+### How the app is hosted
 
-The original Streamlit app is deployed from branch `main`, file `app.py`, using Python 3.12. Keep the app private and invite approved users only.
+Streamlit Community Cloud deploys from branch `main`, file `app.py`, using Python 3.12. Keep the app private and invite approved users only.
 
 Set the AWS credentials in the private Streamlit Secrets editor. The names below are placeholders, not real keys.
 
@@ -160,15 +168,17 @@ AWS_SECRET_ACCESS_KEY = "SET_ONLY_IN_PRIVATE_SECRETS"
 KB_MIN_RELEVANCE_SCORE = "0.50"
 ```
 
+The secure app also requires private resource settings and the signed record, signature, public key and trusted fingerprints. Use the private configuration produced by the integration preparation step. The sample above alone is not sufficient to start the secured app.
+
 Do not share real keys in a README, screenshot, code file or chat. The current hosted setup uses long-term IAM user credentials; temporary credentials are better where the hosting platform supports them. Never give the chatbot administrator access to make it work.
 
 ## 10. What still needs improvement?
 
 - The chatbot knows only three sample documents.
 - It can give incorrect answers or miss relevant information. The score and answer checks are simple safeguards.
-- The original app has private sharing, not separate access rules for every document or user.
-- The original app has no formal load test or production availability guarantee.
-- The original code has some resource identifiers written into it. The development app now uses protected configuration instead; the live release is pending.
+- Private sharing does not provide separate access rules for each document or user.
+- The app has no formal load test or production availability guarantee.
+- The secure version uses protected configuration instead of writing AWS resource IDs into the application code.
 - AWS charges can apply. Budget alerts are not spending limits.
 - The new security controls must pass live-app tests before we call the upgrade complete.
 
