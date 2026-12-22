@@ -80,3 +80,20 @@ A new read-only diagnostic prints the trust conditions, action names, redacted r
 The detailed owner-side diagnosis confirmed that the role is limited to the project account and region but trusts all Knowledge Bases there. The first flagged permissions statement is CloudWatch metric publishing with a condition; the second grants three AWS Marketplace subscription actions, also with a condition. The source bucket, embedding invocation, and vector index permissions were scoped to their project resources. KMS grant inspection returned AccessDeniedException; the current key policy still matches the approved baseline. Vector bucket policy lookup returned NotFoundException for the verified existing vector bucket. These findings do not establish a breach.
 
 The owner approved a narrow change, with rollback: replace the Knowledge Base wildcard with the exact Knowledge Base ARN, remove the Marketplace allow statement only if the embedding model is an Amazon model, retain namespace-restricted CloudWatch metrics, and temporarily allow only ListGrants to the existing lab identity on the existing signing key, then restore the original key policy. There is no additional infrastructure. The script checks the saved private baseline, role exclusivity, managed policy attachment count/versions, and IAM Access Analyzer findings before applying. It runs one retrieval-only smoke test after the IAM changes and attempts rollback if verification fails. A missing vector bucket resource policy is not itself a flaw; existing identity permissions are retained. The live application IAM policy is unchanged. Five new offline helper tests passed (96 total); owner execution and actual readback are pending.
+
+
+### Targeted Knowledge Base fixes — owner execution passed (22 December 2026)
+
+The owner ran the checksum-verified approved fix and reported the following results:
+
+- The Knowledge Base service role now trusts the exact project Knowledge Base, not every Knowledge Base in the region.
+- The embedding model is an Amazon model. The unnecessary Marketplace subscription permissions were removed; embedding invocation was retained.
+- CloudWatch metric publishing remains limited to the required namespace.
+- Both candidate policy validations found zero findings. The signing key grant inspection found zero grants at the time of the review, and the original key policy was restored and verified.
+- A real retrieval-only smoke test returned an approved source. It made no generation request. The old managed policy version is retained for rollback.
+
+The script reported PASS. This does not prove there are no other account-wide access paths. The live application IAM v3 policy, source documents, vector configuration, monitoring and hosted application were not changed by this fix.
+
+### Restricted-role test prepared — awaiting owner execution
+
+The owner approved a bounded temporary-role test of the exact V5 candidate. It requires the original private plan and the checksum-pinned code, candidate policy and helper scripts. It checks the current live v3 policy and model routing before creating a single role, assumes it for 15 minutes, tests two S3 denials, two inference denials (missing and wrong guardrail version), and seven application cases. It stops on unexpected results and verifies cleanup. It uses no permanent credentials and does not activate the candidate or deploy the app. The script can request at most nine inference calls (including the two expected-denied calls), with no SDK retries; other AWS requests may also incur usage charges. Five new offline tests passed, for 101 local tests in total. Real restricted-role results are still pending. Do not publish or activate V5 on the basis of these local tests.
