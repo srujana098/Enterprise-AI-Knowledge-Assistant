@@ -406,5 +406,40 @@ class GateTests(unittest.TestCase):
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
 
+    def test_45_citation_hidden_in_invalid_group_is_rejected(self):
+        for invalid in ("[note: S999]", "[1, S2]", "[note, s1]", "[note S999"):
+            with self.subTest(invalid=invalid):
+                self.runtime.answer = ANSWER + " " + invalid
+                self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_46_marker_with_only_citation_is_not_an_answer(self):
+        for answer in ("INSUFFICIENT_EVIDENCE. [S1]", "**insufficient_evidence** [S1]"):
+            with self.subTest(answer=answer):
+                self.runtime.answer = answer
+                self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_47_initial_marker_is_readable_without_losing_citation(self):
+        self.runtime.answer = "INSUFFICIENT_EVIDENCE for that part. " + ANSWER
+        result = self.run_turn()
+        self.assertEqual(result.status, "answered")
+        self.assertTrue(result.answer.startswith("The approved documents"))
+        self.assertEqual([source.id for source in result.sources], ["S1"])
+
+    def test_48_pre_release_chat_history_is_cleared(self):
+        config_pin = ("manifest", "key", "guardrail", "2", "model", 0.5)
+        state = {"secure_config_pin": config_pin, rag.HISTORY_KEY: ["old answer"]}
+        self.assertEqual(rag.prepare_chat_history(state, config_pin), rag.HISTORY_KEY)
+        self.assertEqual(state[rag.HISTORY_KEY], [])
+
+    def test_49_checked_chat_history_is_preserved_until_pin_changes(self):
+        state = {}
+        rag.prepare_chat_history(state, ("old manifest",))
+        state[rag.HISTORY_KEY].append("checked answer")
+        rag.prepare_chat_history(state, ("old manifest",))
+        self.assertEqual(state[rag.HISTORY_KEY], ["checked answer"])
+        rag.prepare_chat_history(state, ("new manifest",))
+        self.assertEqual(state[rag.HISTORY_KEY], [])
+
+
 if __name__ == "__main__":
     unittest.main()
