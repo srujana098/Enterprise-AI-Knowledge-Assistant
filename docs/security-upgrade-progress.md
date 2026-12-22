@@ -14,7 +14,7 @@ We built an AWS chatbot and added five ways to protect it. The five controls hav
 
 ## Current status — 22 December 2026
 
-**Current checkpoint: The Stage 6 installation and initial live integration tests passed. The restricted IAM policy and 16-check hourly monitor were verified in AWS. Stage 7 found two answer-display defects. This correction contains the fixes and 49/49 local tests passed; the corrected hosted app and final AWS audit are not yet signed off. The original code and IAM v2 are retained for rollback.**
+**Current checkpoint: The Stage 6 installation and initial live integration tests passed. The restricted IAM policy and 16-check hourly monitor were verified in AWS. Stage 7 found two answer-display defects. This correction contains the fixes and 53/53 local tests passed; the corrected hosted app and final AWS audit are not yet signed off. The original code and IAM v2 are retained for rollback.**
 
 The table below is the current status. Detailed checkpoint notes further down are a history of what was known at each step; a statement that a test was pending at an earlier point is not a new task if a later result records that it passed.
 
@@ -34,7 +34,7 @@ Status words have a fixed meaning:
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Hosted email mask observed; final audit pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Connected to the secure app; checked source excerpts observed. Final audit pending. |
 | 5. Security monitoring | Updated hourly automation complete: 16/16 manual and scheduled checks passed; existing SNS alerts remain enabled. Earlier SNS test, inbox receipt and recovery verified. |
-| 6. Connect the protections to the app | Initial installation and integration passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests; 16/16 manual and scheduled monitoring checks passed. Final correction: 49/49 local tests passed, hosted retest pending. |
+| 6. Connect the protections to the app | Initial installation and integration passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests; 16/16 manual and scheduled monitoring checks passed. Final correction: 53/53 local tests passed, hosted retest pending. |
 | 7. Full application and security tests | In progress: correction retest, current AWS IAM/settings, audit records and cost review pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -622,7 +622,7 @@ We will recheck the current app policy with the 26 approved simulation cases, ve
 
 The owner tested the original secure release with seven hosted examples. Five behaved as expected: normal S3 help with checked sources, blocked prompt override, masked fake email, blocked fake access key, and refusal of an unrelated weather question. The EC2 and CloudWatch questions returned useful advice but included the internal refusal marker. The CloudWatch answer also used a grouped citation, which the original validation did not fully check. These two examples are not counted as final passes.
 
-The correction checks grouped and malformed source references, gives a plain English explanation for partial support, checks any edited answer again, and refuses a marker-only response even when it has a citation. Old session history is cleared once on the response format change so earlier display problems are not carried forward. The app still displays plain text and checks cited excerpts before display. All 36 earlier tests and 13 added regression tests passed (49/49) with fake AWS clients. This does not establish factual accuracy of every model statement. No new AWS resources, credentials, policies, source files or logging changes are part of this correction.
+The correction checks grouped and malformed source references, gives a plain English explanation for partial support, checks any edited answer again, and refuses a marker-only response even when it has a citation. Old session history is cleared once on the response format change so earlier display problems are not carried forward. The app still displays plain text and checks cited excerpts before display. All 36 earlier tests and 13 added regression tests passed with fake AWS clients. Four additional tests exercised the actual app file with simulated Streamlit and AWS services: clearing old responses, showing the new answer-check version, displaying only a checked blocked question or masked email and checked source, and stopping when configuration is invalid. All 53/53 local tests passed. The sidebar will show `Answer checks version: 2` when the corrected code is loaded. This does not establish factual accuracy of every model statement. No new AWS resources, credentials, policies, source files or logging changes are part of this correction.
 
 ### Current acceptance checklist
 
