@@ -1,6 +1,6 @@
 # Security upgrade progress
 
-We built an AWS chatbot and added five ways to protect it. The five controls have been installed and tested. The final audit found issues in answer display. Version 4 corrected the tested cases and passed the hosted retest. The final CloudTrail management-history review remains open.
+We built an AWS chatbot and added five ways to protect it. The five controls have been installed and tested. The final audit found issues in answer display. Version 4 corrected the tested cases and passed the hosted retest. The final read-only review of the private signed configuration, current documents, and available CloudTrail management history passed. The portfolio scope is complete.
 
 ## What did we add?
 
@@ -14,7 +14,7 @@ We built an AWS chatbot and added five ways to protect it. The five controls hav
 
 ## Current status — 22 December 2026
 
-**Current checkpoint: All five protections are installed and connected. Version 4 passed 68/68 local tests, a bounded real AWS CloudWatch candidate test under the lab identity, and seven hosted acceptance cases reported by the owner. The final live IAM recheck passed 26/26 simulations. The current 16-check hourly monitor passed its scheduled run at 8:45:46 PM IST on 22 December 2026; schedule and alerts remain enabled. The budget readback was reviewed. CloudTrail management-history review and final documentation release remain pending. The original code and IAM v2 are retained for rollback.**
+**Current checkpoint: All five protections are installed and connected. Version 4 passed 68/68 local tests, a bounded real AWS CloudWatch candidate test under the lab identity, and seven hosted acceptance cases reported by the owner. The final live IAM recheck passed 26/26 simulations. The current 16-check hourly monitor passed its scheduled run at 8:45:46 PM IST on 22 December 2026; schedule and alerts remain enabled. The budget readback was reviewed. The version 4 signed configuration and all three current S3 documents were verified, and expected types of successful CloudTrail management events were found in the selected window. The planned final audit passed. The original code and IAM v2 are retained for rollback.**
 
 The table below is the current status. Detailed checkpoint notes further down are a history of what was known at each step; a statement that a test was pending at an earlier point is not a new task if a later result records that it passed.
 
@@ -24,7 +24,7 @@ Status words have a fixed meaning:
 - Component tested: an AWS control passed standalone tests but is not connected to the app.
 - Candidate tested: a proposed policy passed simulation and is not the live policy.
 - In progress: at least one required step is still open.
-- Hosted smoke test passed: the owner observed the expected result in the upgraded chatbot. Full live verification requires the remaining audit.
+- Hosted smoke test passed: the owner observed the expected result in the upgraded chatbot. The final review below records the additional AWS evidence.
 
 | Stage | Result |
 | --- | --- |
@@ -32,11 +32,11 @@ Status words have a fixed meaning:
 | 1. Guardrails | Component tests passed; hosted prompt override was blocked. |
 | 2. IAM | Restricted policy v3 active. All 26 actual app principal simulations passed. |
 | 3. Private data | Component and hosted tests passed: fake email masked and fake access key blocked. Current scheduled monitor reported the regional raw logging setting healthy. |
-| 4. Document integrity | Standalone and connected tests passed: signed baseline, 19/19 verification tests, 3/3 real retrieval tests, hosted checked excerpts and current scheduled document checks healthy. Final version 4 private configuration recheck pending. |
+| 4. Document integrity | Standalone and connected tests passed: signed baseline, 19/19 verification tests, 3/3 real retrieval tests, hosted checked excerpts and current scheduled document checks healthy. The final version 4 private configuration and all three current S3 files were verified. |
 | 5. Security monitoring | Updated hourly automation complete: 16/16 manual and scheduled checks passed; existing SNS alerts remain enabled. Earlier SNS test, inbox receipt and recovery verified. |
 | 6. Connect the protections to the app | Initial installation and integration passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests; 16/16 manual and scheduled monitoring checks passed. Version 2: 53/53 local tests and hosted startup verified after reboot; S3 and EC2 passed. Version 3: 59/59 local tests, hosted CloudWatch failed. Version 4: 68/68 local tests, real lab-identity CloudWatch test and seven owner-observed hosted acceptance cases passed. |
-| 7. Full application and security tests | Hosted retest, current IAM simulations, scheduled monitoring and budget readback passed. Final signed version 4 configuration and available CloudTrail management-event review pending. |
-| 8. Final documentation | Simplified README and current evidence drafted on a separate branch; final release pending. |
+| 7. Full application and security tests | Complete for the portfolio scope: hosted retest, current IAM simulations, scheduled monitoring, budget readback, signed configuration, current documents and selected CloudTrail management history reviewed. |
+| 8. Final documentation | Simplified README and final evidence record completed; separate documentation-only pull request for publication. |
 
 All AWS test results below are based on the owner's CloudShell output. They are not an independent security certification. We do not mark an entire security feature as live until it works in the updated app.
 
@@ -645,12 +645,12 @@ The version 4 candidate on a separate branch now distinguishes a pure refusal fr
 - [x] Answer-display and grouped-citation corrections tested locally.
 - [x] Retest corrected hosted S3, EC2, CloudWatch, unsupported and unsafe-input behavior (7/7 owner-observed cases).
 - [x] Recheck current app IAM policy (26/26 simulations) and current monitor, which reported 16/16 healthy checks including approved documents, guardrail version and regional logging.
-- [ ] Recheck the exact private version 4 signed configuration without invoking the model.
+- [x] Recheck the exact private version 4 signed configuration and current approved documents without invoking the model.
 - [x] Review budget-reported spend (account budget views, not a project-specific cost total).
-- [ ] Review available CloudTrail management events.
-- [ ] Finish documentation using the final observed evidence.
+- [x] Review available CloudTrail management events in the selected regional three-day window.
+- [x] Finish documentation using the final observed evidence.
 
-Do not claim a complete final audit until these remaining checks pass. The earlier private configuration test and its pinned scripts remain historical evidence for the initially tested release.
+The planned read-only audit is complete for this portfolio project. The earlier private configuration test and its pinned scripts remain historical evidence for the initially tested release.
 
 
 ### Stage 7.4: Version 4 hosted acceptance and current AWS readback (22 December 2026)
@@ -661,4 +661,29 @@ The owner then ran the previously pinned `retry-live-policy.py --verify-final` a
 
 The budget readback reported zero spend in the two returned budget views at that time. Budget data can be delayed, may cover more than this project, and cannot establish the final bill or guarantee the owner's extra spending target. No private account details or unrelated budget names are recorded here.
 
-**Remaining:** Recheck the version 4 private signed configuration and review the available CloudTrail management event history. Then finalize the documentation. Do not create additional AWS resources to complete this read-only audit.
+**Next checkpoint:** the final signed configuration and CloudTrail review, recorded below.
+
+
+### Stage 7.5: Final signed configuration and CloudTrail review (22 December 2026)
+
+The owner ran the read-only check using the checksum-pinned version 4 candidate helper and the approved private configuration fingerprint. The script checked the lab identity, validated the signed document record and confirmed all three current S3 documents match. No document text or private resource identifiers were printed.
+
+| Check | Observed result |
+| --- | --- |
+| Version 4 signed configuration | PASS |
+| Current approved documents | 3/3 PASS |
+| CloudTrail CreateGuardrailVersion | 2 successful project-matching events |
+| CloudTrail SetDefaultPolicyVersion | 3 successful project-matching events |
+| CloudTrail PutModelInvocationLoggingConfiguration | 1 successful regional event |
+| CloudTrail PutBucketVersioning | 1 successful project-matching event |
+| CloudTrail ExecuteChangeSet | 1 successful project-matching event |
+
+The script searched the last three days of CloudTrail management event history in the project region, excluded events with an error code, and matched the selected resource identifier or name where appropriate. The logging configuration event was regional, not proof of a project-only change. The three IAM default-version events are consistent with multiple switch and rollback operations; the count alone does not establish their order or exact policy content. This is event-history evidence, not complete data-plane auditing or independent proof of the security of the entire account. The earlier live IAM readback and scheduled monitoring checks establish the tested current configuration. AWS settings were not changed and no AI model was invoked by this review.
+
+See [AWS CloudTrail event history](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html) and [AWS Budgets information](https://docs.aws.amazon.com/cost-management/latest/userguide/bcm-lite-view-budget.html).
+
+## Stage 8: Project documentation
+
+The final simplified README explains the problem, the architecture, the five protections, test results, setup, limits, and original screenshots. This record preserves the staged evidence, including the earlier bugs and their corrections. The documentation changes are separate from application code and AWS infrastructure.
+
+**Closure:** The planned portfolio implementation and verification are complete based on the owner-shared evidence and repository tests. All five controls are operational in the tested scenarios. The results do not establish production readiness, exhaustive attack coverage, independent certification, or a final AWS bill. The hourly monitor and notifications remain enabled; monitoring is not automatic remediation.
