@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — 22 December 2026
 
-**Current checkpoint: Stage 6.3 passed. The secure Streamlit app is running and all three hosted smoke tests passed. The restricted IAM policy v3 is active; v2 and the old code are saved for rollback. Stage 6.4 is next: extend the existing hourly security check to watch the app's IAM permissions and model routing. The final full audit is still pending.**
+**Current checkpoint: Stage 6.3 passed. The secure Streamlit app is running and all three hosted smoke tests passed. The restricted IAM policy v3 is active; v2 and the old code are saved for rollback. Stage 6.4a passed: AWS validated the private 16-check monitoring plan. Stage 6.4b will preview the two proposed resource changes before applying them. The final full audit is still pending.**
 
 Status words have a fixed meaning:
 
@@ -587,8 +587,14 @@ The specific tested code blobs (`app.py`, `secure_rag.py`, `requirements.txt`) w
 On 22 December the owner supplied the new hosted interface with the Cloud security subtitle, checked-source display and separate-question notice. The attempted prompt override produced a hidden-question placeholder and safe refusal. A synthetic email was replaced by the email mask before display, and the S3 question returned a useful answer with checked excerpts from the approved S3 document. These are observed hosted results, not independent proof of every backend check. The owner then asked a normal S3 Access Denied question without private data. The app returned a useful answer with checked [S1] and [S2] excerpts from the approved S3 document. All three hosted smoke tests passed, and Stage 6.3 is closed. The full app audit and monitoring integration remain pending.
 
 
-### Stage 6.4a: Prepare final monitoring checks (local tests passed; AWS preview pending)
+### Stage 6.4a: Prepare final monitoring checks (passed in AWS)
 
 The existing hourly monitor checks 12 security settings and documents. We plan to add four checks: the app's IAM identity, its attached permissions, the active policy's exact content, and the approved model profile's destinations. Together these make 16 checks. If one changes unexpectedly, the existing alarm can report a problem. The monitor needs a few read-only permissions for those exact resources; the chatbot does not need any new permissions. No new stack or scheduled service is planned. The [preview script](../security/prepare-final-posture.py) checks the current AWS settings and prepares a private template without applying it. Thirteen local simulated tests passed. The AWS preview and later controlled update are still pending. The check runs hourly, not instantly, and covers only the selected settings. The preview also looks for AWS's built-in guardrail invocation and intervention metrics. These count guardrail calls, including tests, not proven attacks or unique chatbot requests.
 
 **Preview retry:** The owner ran the preview twice. It stopped before AWS changes because the new script had an incomplete expected checksum for an older file. The old files were correct. We corrected the checksum, locally reproduced the exact dependency-loading sequence, and verified that all five required scripts load. The 13 monitoring simulation tests passed again. The corrected script still needs the real AWS preview. No security check was removed.
+
+**AWS preview result (22 December 2026):** The corrected script passed in CloudShell. It verified the real app identity, active policy, model profile, current eight-resource stack, enabled schedule, enabled alarm, and alarm state OK. Access Analyzer returned zero findings for the updated monitor policy. CloudFormation accepted the proposed template. AWS returned one exact-version metric series each for guardrail invocations and interventions. The private plan lists 16 checks. No cloud settings changed. Stage 6.4a is complete; the current live monitor still has 12 checks.
+
+### Stage 6.4b1: Review the proposed update (local tests passed; AWS preview pending)
+
+The [change set review script](../security/review-final-posture-changeset.py) compares the existing stack with the approved 16-check plan. It permits only an update to the existing monitor Lambda and its IAM role, without replacing either. All other resources and the existing schedule and alert parameters must remain unchanged. It does not execute the change set. Thirteen local simulation tests passed, including rejection of unexpected changes and wrong fingerprints. The owner must obtain the actual CloudFormation preview before approving execution.
