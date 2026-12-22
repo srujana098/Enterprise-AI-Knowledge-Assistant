@@ -10,7 +10,7 @@ import re
 import sys
 import tempfile
 
-ALERT_SHA = "2fb2346851d2577e92b135087ff7f85affefcd898875464f9e0913e69f116"
+ALERT_SHA = "2fb2346851d2577e92b135087ff7f85affefcd898875464f9e94e0913e69f116"
 RETRY_SHA = "dadb6bdbcb663e3796af225ac997a24ce26c0ff976c19a63ca44a1d2409c022b"
 METRICS = ("Invocations", "InvocationsIntervened")
 APP_CHECKS = {"APP_IDENTITY", "APP_PERMISSION_ATTACHMENTS", "APP_POLICY_DOCUMENT", "INFERENCE_PROFILE"}
@@ -70,9 +70,9 @@ def canonical(value):
 def load_script(name, pin):
     path = Path.home() / name
     require(path.is_file() and not path.is_symlink() and path.stat().st_uid == os.getuid()
-            and 0 < path.stat().st_size <= 60000, "Missing verified prerequisite script.")
+            and 0 < path.stat().st_size <= 60000, f"Missing verified prerequisite script: {name}.")
     code = path.read_bytes()
-    require(digest(code) == pin, "Prerequisite script digest mismatch.")
+    require(digest(code) == pin, f"Prerequisite script digest mismatch: {name}.")
     ns = {"__name__": "verified_" + name.replace("-", "_").replace(".", "_")}
     exec(compile(code, name, "exec"), ns)
     return ns
