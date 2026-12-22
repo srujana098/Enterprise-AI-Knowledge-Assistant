@@ -14,7 +14,7 @@ The working hosted demo was last verified as Version 4. This branch contains a p
 
 A cloud engineer may have many support notes. Finding the right answer takes time.
 
-This chatbot reads the notes, finds useful information, and explains it. It also shows where the information came from.
+This chatbot reads the notes, finds useful information, and explains it. It also shows where the information came from. In the proposed Version 5, the AI selects approved text rather than writing new claims.
 
 I first built the chatbot using Amazon Bedrock and RAG. Then I learned about AI and cloud security risks and added five protections.
 
@@ -40,9 +40,9 @@ flowchart TD
     B -->|Verified| C[Find useful text with Bedrock Knowledge Base]
     B -->|Failed| X
     C --> D[Check retrieved text against approved files]
-    D -->|Safe and relevant| E[Nova Micro writes an answer]
+    D -->|Safe and relevant| E[Version 5: Nova Micro selects useful passages]
     D -->|Unsafe or not enough evidence| X
-    E --> F[Check answer and source excerpts]
+    E --> F[Check selection and full source excerpts]
     F -->|Pass| G[Show answer and sources]
     F -->|Fail| X
     I[IAM restricted app permissions] -. limits access .-> C

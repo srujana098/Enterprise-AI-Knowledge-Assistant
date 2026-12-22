@@ -4,13 +4,12 @@ import argparse
 import copy
 from datetime import datetime, timezone
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
 import sys
 import tempfile
-import tomllib
+import types
 
 import boto3
 from botocore.config import Config
@@ -55,6 +54,20 @@ def guarded_policy(policy, guardrail_arn):
     return candidate
 
 
+def parse_settings(data):
+    # The exact pinned private file contains simple JSON-quoted TOML strings.
+    values = {}
+    for line in data.decode("utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, sep, value = line.partition("=")
+        key = key.strip()
+        require(sep and key and key not in values, "Unexpected private configuration format.")
+        values[key] = json.loads(value.strip())
+        require(isinstance(values[key], str), "Expected string configuration.")
+    return values
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan-dir", required=True, type=Path)
@@ -63,13 +76,12 @@ def main():
     # Import only the locally downloaded, independently verified candidate source.
     raw = args.core.read_bytes()
     require(hashlib.sha256(raw).hexdigest() == CORE_PIN, "Candidate source fingerprint mismatch.")
-    spec = importlib.util.spec_from_file_location("v5core", args.core)
-    core = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = core
-    spec.loader.exec_module(core)
+    core = types.ModuleType("v5core")
+    sys.modules[core.__name__] = core
+    exec(compile(raw, "secure_rag.py", "exec"), core.__dict__)
     require(core.RESPONSE_SCHEMA_VERSION == 5, "Wrong candidate version.")
-    settings = core.verify_settings(tomllib.loads(private_bytes(
-        args.plan_dir / "app-security-secrets.toml", CONFIG_PIN).decode()))
+    settings = core.verify_settings(parse_settings(private_bytes(
+        args.plan_dir / "app-security-secrets.toml", CONFIG_PIN)))
     old = json.loads(private_bytes(args.plan_dir / "app-policy-candidate.json", POLICY_PIN))
     session = boto3.Session(region_name=REGION)
     config = Config(connect_timeout=5, read_timeout=45, retries={"total_max_attempts": 2})

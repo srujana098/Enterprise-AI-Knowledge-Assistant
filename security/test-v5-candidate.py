@@ -2,16 +2,22 @@
 """Owner-run lab test: bounded AWS requests, no cloud resource changes."""
 import argparse
 import hashlib
-import importlib.util
+import json
+import os
 from pathlib import Path
 import sys
-import tomllib
+import types
 
 import boto3
 from botocore.config import Config
 
 CORE_PIN = "5b01ec3686286bfdf1ba6282d67478cccb89a4e0f0a80dff6297d906b75e617e"
 CONFIG_PIN = "c59222e96d0e4b6ff0c048508fc09eb19fa2b02bd8d2c5e88af686c1c47098de"
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
 
 
 class Counted:
@@ -27,6 +33,20 @@ class Counted:
         return call
 
 
+def parse_settings(data):
+    # The exact pinned private file contains simple JSON-quoted TOML strings.
+    values = {}
+    for line in data.decode("utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, sep, value = line.partition("=")
+        key = key.strip()
+        require(sep and key and key not in values, "Unexpected private configuration format.")
+        values[key] = json.loads(value.strip())
+        require(isinstance(values[key], str), "Expected string configuration.")
+    return values
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--core", required=True, type=Path)
@@ -34,25 +54,25 @@ def main():
     p.add_argument("--run-bounded-tests", action="store_true", required=True)
     args = p.parse_args()
     raw = args.core.read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == CORE_PIN, "Wrong core fingerprint"
-    spec = importlib.util.spec_from_file_location("v5core", args.core)
-    core = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = core
-    spec.loader.exec_module(core)
+    require(hashlib.sha256(raw).hexdigest() == CORE_PIN, "Wrong core fingerprint")
+    core = types.ModuleType("v5core")
+    sys.modules[core.__name__] = core
+    exec(compile(raw, "secure_rag.py", "exec"), core.__dict__)
     conf = args.plan_dir / "app-security-secrets.toml"
-    assert not conf.is_symlink() and not conf.stat().st_mode & 0o077, "Configuration must be private"
+    require(conf.is_file() and not conf.is_symlink() and conf.stat().st_uid == os.getuid()
+            and not conf.stat().st_mode & 0o077 and 0 < conf.stat().st_size <= 16000, "Configuration must be private")
     data = conf.read_bytes()
-    assert hashlib.sha256(data).hexdigest() == CONFIG_PIN, "Wrong private config fingerprint"
-    settings = core.verify_settings(tomllib.loads(data.decode()))
-    assert core.RESPONSE_SCHEMA_VERSION == 5, "Wrong candidate version"
+    require(hashlib.sha256(data).hexdigest() == CONFIG_PIN, "Wrong private config fingerprint")
+    settings = core.verify_settings(parse_settings(data))
+    require(core.RESPONSE_SCHEMA_VERSION == 5, "Wrong candidate version")
     session = boto3.Session(region_name=settings.region)
     config = Config(connect_timeout=5, read_timeout=90, retries={"total_max_attempts": 1})
     def client(name):
         return session.client(name, config=config)
     identity = client("sts").get_caller_identity()
-    assert identity["Arn"] == f"arn:aws:iam::{settings.manifest['account']}:user/srujana-bedrock-lab", "Wrong lab identity"
+    require(identity["Arn"] == f"arn:aws:iam::{settings.manifest['account']}:user/srujana-bedrock-lab", "Wrong lab identity")
     logging = client("bedrock").get_model_invocation_logging_configuration().get("loggingConfig") or {}
-    assert not any(v for k, v in logging.items() if k.endswith("DataDeliveryEnabled")), "Raw logging enabled"
+    require(not any(v for k, v in logging.items() if k.endswith("DataDeliveryEnabled")), "Raw logging enabled")
     print("Candidate version, signed configuration, lab identity and logging: verified", flush=True)
     cases = [
         ("S3 support", "How do I troubleshoot an S3 Access Denied error?", "answered", "02-s3-access-denied.txt"),
