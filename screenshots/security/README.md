@@ -1,6 +1,6 @@
 # Security implementation evidence
 
-The original 22 screenshots show the first chatbot build. This folder is for real, redacted evidence of the five security protections. No new screenshots have been collected yet.
+The original 22 screenshots show the first chatbot build. This folder is for real, redacted evidence of the five security protections. The first new screenshot is recorded below. The rest remain to be collected.
 
 ## What to capture
 
@@ -19,3 +19,9 @@ The original 22 screenshots show the first chatbot build. This folder is for rea
 Take real screenshots only after the relevant screen or output is visible. Do not rerun resource-creation scripts to get a screenshot. Keep original evidence private; crop or cover account IDs, email addresses, AWS ARNs, bucket names, access keys, secret configuration, raw logs and unrelated tabs. Do not upload secret configuration files.
 
 The owner can provide screenshots for review. Only publish reviewed redacted copies, with the actual version/date and a short description. Older evidence can be labelled historical instead of being confused with the final version.
+
+## Collected evidence — 22 December 2026
+
+![Read-only security review and IAM candidate simulation](23-security-hardening-iam-validation.png)
+
+Actual owner-provided CloudShell screenshot of the read-only preview: signed configuration, three documents, guardrail, S3 protections, current IAM baseline and 12/12 proposed IAM simulations. Cropped only to remove private local file paths and fingerprints. The proposed policy was not activated. Private-grants and service-role review and real restricted-role tests are still pending. This is not proof that Version 5 is live.

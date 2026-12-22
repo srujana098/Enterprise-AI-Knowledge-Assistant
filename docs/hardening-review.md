@@ -62,3 +62,9 @@ The corrected read-only preview ran successfully. Both downloaded file checksums
 | AWS configuration changes during preview | None |
 
 The owner ran the preview and shared the terminal output. This is policy simulation, not a real inference authorization test. The existing live v3 IAM policy remains the default. The new policy was saved locally for private review, not activated. The result does not prove absence of every external access path, and the remaining service-role, signing-key policy and private-grants reviews are still required. No private configuration, credential, or account identifier is published here.
+
+### Owner-side bounded lab test — 22 December 2026
+
+The owner ran the exact checksum-verified Version 5 candidate through six real AWS lab tests. All six passed: three normal support questions answered using the expected sources, an unrelated question was refused, a prompt override was blocked and a fake access key was blocked. There were three model calls total; the three refused or blocked requests made no model calls. The lab identity, signed settings and raw logging setting were verified. The live application and its IAM policy were not changed. The temporary restricted-role test and hosted Version 5 tests remain pending.
+
+The added read-only private access review (`security/review-v5-private-access.py`) checks S3 ACL ownership, resource policies, the KMS key and policy, grants and the Knowledge Base service role. It reports unexpected or inaccessible policies for follow-up; it is a limited scope screen, not an account-wide external-access audit. Eight new offline parser tests passed, bringing the local test count to 86. The owner has not run this new review yet.
