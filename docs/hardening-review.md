@@ -1,6 +1,6 @@
 # Final security hardening — candidate version 5
 
-This branch is a proposed upgrade to the working Version 4 demo. It was tested locally using fake AWS responses. It has not yet been installed on the live chatbot or AWS account.
+This branch is a proposed upgrade to the working Version 4 demo. It has passed local tests and bounded real AWS tests, but the Version 5 chatbot and its candidate IAM policy have not been installed on the live deployment. Separate targeted Knowledge Base role hardening was applied and smoke-tested.
 
 ## What changed?
 
@@ -96,4 +96,23 @@ The script reported PASS. This does not prove there are no other account-wide ac
 
 ### Restricted-role test prepared — awaiting owner execution
 
-The owner approved a bounded temporary-role test of the exact V5 candidate. It requires the original private plan and the checksum-pinned code, candidate policy and helper scripts. It checks the current live v3 policy and model routing before creating a single role, assumes it for 15 minutes, tests two S3 denials, two inference denials (missing and wrong guardrail version), and seven application cases. It stops on unexpected results and verifies cleanup. It uses no permanent credentials and does not activate the candidate or deploy the app. The script can request at most nine inference calls (including the two expected-denied calls), with no SDK retries; other AWS requests may also incur usage charges. Five new offline tests passed, for 101 local tests in total. Real restricted-role results are still pending. Do not publish or activate V5 on the basis of these local tests.
+The owner approved a bounded temporary-role test of the exact V5 candidate. It requires the original private plan and the checksum-pinned code, candidate policy and helper scripts. It checks the current live v3 policy and model routing before creating a single role, assumes it for 15 minutes, tests two S3 denials, two inference denials (missing and wrong guardrail version), and seven application cases. It stops on unexpected results and verifies cleanup. It uses no permanent credentials and does not activate the candidate or deploy the app. The script can request at most nine inference calls (including the two expected-denied calls), with no SDK retries; other AWS requests may also incur usage charges. Five new offline tests passed, for 101 local tests in total. At this checkpoint real restricted-role results were still pending. See the result below; local tests alone are not sufficient to activate V5.
+
+
+### Owner-side Version 5 restricted-role test — passed (22 December 2026)
+
+The owner's [actual CloudShell screenshot](../screenshots/security/25-v5-restricted-role-tests.png) shows all 11 checks passing with the exact candidate policy in a temporary 15-minute STS session. The role was removed and the original live v3 application policy was confirmed unchanged.
+
+| Check | Result |
+| --- | --- |
+| S3 bucket listing and historical document read | Both denied |
+| AI inference without a Guardrail or with the wrong version | Both denied by AWS |
+| S3, EC2 and CloudWatch questions | All answered using approved source excerpts |
+| Unrelated question | Refused without a model call |
+| Prompt override and synthetic access key | Blocked without S3, retrieval or model calls |
+| Synthetic email | Masked; approved-source answer returned |
+| Temporary role | Deletion verified |
+
+These are real, bounded tests of the candidate IAM policy and V5 code, not a live rollout or an account-wide penetration test. The current live IAM policy remains v3.
+
+The latest candidate CI run ([51124114908](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/runs/51124114908)) completed installation, dependency compatibility checks and offline regression tests successfully, but the advisory audit failed. The Pillow 13.0.0 advisory remains a release gate. [Upstream's planned 13.1.0 release](https://github.com/python-pillow/Pillow/issues/10276) is scheduled for January 2, 2027; the published release and a clean dependency audit must be verified before authorizing deployment. Do not bypass the CI failure. The monitor policy fingerprint also needs a coordinated update and hosted/scheduled testing after the cutover.

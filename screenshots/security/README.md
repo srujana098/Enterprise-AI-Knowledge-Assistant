@@ -1,6 +1,6 @@
 # Security implementation evidence
 
-The original 22 screenshots show the first chatbot build. This folder is for real, redacted evidence of the five security protections. The first new screenshot is recorded below. The rest remain to be collected.
+The original 22 screenshots show the first chatbot build. This folder is for real, redacted evidence of the five security protections. Collected security evidence is recorded below. Other screenshots remain to be collected.
 
 ## What to capture
 
@@ -24,4 +24,9 @@ The owner can provide screenshots for review. Only publish reviewed redacted cop
 
 ![Read-only security review and IAM candidate simulation](23-security-hardening-iam-validation.png)
 
-Actual owner-provided CloudShell screenshot of the read-only preview: signed configuration, three documents, guardrail, S3 protections, current IAM baseline and 12/12 proposed IAM simulations. Cropped only to remove private local file paths and fingerprints. The proposed policy was not activated. Private-grants and service-role review and real restricted-role tests are still pending. This is not proof that Version 5 is live.
+Actual owner-provided CloudShell screenshot of the read-only preview: signed configuration, three documents, guardrail, S3 protections, current IAM baseline and 12/12 proposed IAM simulations. Cropped only to remove private local file paths and fingerprints. The proposed policy was not activated. Subsequent grant and service-role reviews and restricted-role tests are documented in the [hardening review](../../docs/hardening-review.md). This is not proof that Version 5 is live.
+
+
+![Version 5 real restricted-role security tests — 11 of 11 passed](25-v5-restricted-role-tests.png)
+
+Actual owner-provided CloudShell evidence of 11/11 real AWS checks, including missing/wrong Guardrail denial, normal support questions, blocked inputs, and temporary role deletion. Cropped to show only the result lines, omitting private local paths and unrelated browser/terminal UI. Version 5 is still a candidate; the current application IAM policy remains v3.
