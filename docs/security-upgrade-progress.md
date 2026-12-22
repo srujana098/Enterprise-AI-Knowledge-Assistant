@@ -1,8 +1,8 @@
 # Security upgrade progress
 
-We already built an AI chatbot using AWS. Now we are adding five extra ways to protect it. We are testing each change before connecting it to the live app.
+We built an AWS chatbot and added five ways to protect it. The five controls have been installed and tested. The final audit found issues in answer display; this correction is tested locally, and its hosted retest is pending.
 
-## What are we adding?
+## What did we add?
 
 | Feature | Simple meaning |
 | --- | --- |
@@ -14,7 +14,9 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — 22 December 2026
 
-**Current checkpoint: Stage 6 is complete. The secure Streamlit app is running with the restricted IAM policy, and the updated monitor passed its real manual and hourly scheduled tests with 16/16 healthy checks. The original code and IAM v2 are retained for rollback. Stage 7 final application and security audit is now in progress.**
+**Current checkpoint: The Stage 6 installation and initial live integration tests passed. The restricted IAM policy and 16-check hourly monitor were verified in AWS. Stage 7 found two answer-display defects. This correction contains the fixes and 53/53 local tests passed; the corrected hosted app and final AWS audit are not yet signed off. The original code and IAM v2 are retained for rollback.**
+
+The table below is the current status. Detailed checkpoint notes further down are a history of what was known at each step; a statement that a test was pending at an earlier point is not a new task if a later result records that it passed.
 
 Status words have a fixed meaning:
 
@@ -32,8 +34,8 @@ Status words have a fixed meaning:
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Hosted email mask observed; final audit pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Connected to the secure app; checked source excerpts observed. Final audit pending. |
 | 5. Security monitoring | Updated hourly automation complete: 16/16 manual and scheduled checks passed; existing SNS alerts remain enabled. Earlier SNS test, inbox receipt and recovery verified. |
-| 6. Connect the protections to the app | Stage 6.3 passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests. Stage 6.4 completed: 16/16 manual and real scheduled checks passed. |
-| 7. Full application and security tests | In progress: final hosted cases and current AWS audit pending. |
+| 6. Connect the protections to the app | Initial installation and integration passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests; 16/16 manual and scheduled monitoring checks passed. Final correction: 53/53 local tests passed, hosted retest pending. |
+| 7. Full application and security tests | In progress: correction retest, current AWS IAM/settings, audit records and cost review pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
 All AWS test results below are based on the owner's CloudShell output. They are not an independent security certification. We do not mark an entire security feature as live until it works in the updated app.
@@ -45,7 +47,7 @@ All AWS test results below are based on the owner's CloudShell output. They are 
 | Check | Observed result |
 | --- | --- |
 | GitHub | We had access to the repository. |
-| AWS login | The owner used a separate IAM user, not root. That user had broad permissions that still need review. |
+| AWS login | The owner used a separate IAM user, not root. At the baseline that user had broad permissions; the later stages restrict the app identity, not the lab administrator. |
 | Knowledge Base | Active in us-east-1. |
 | S3 source | Available. |
 | Latest observed document sync | Complete; three documents scanned, zero failures. |
@@ -111,7 +113,7 @@ We wrote a new proposed policy. It allows the approved Knowledge Base, guardrail
 
 Script: [prepare and test the proposed policy](../security/prepare-iam-policy.py).
 
-A simulation checks the rules without making the actual model request or changing the live policy. We still need to test real app requests and review any extra permissions needed by later stages. The current app must keep its working policy until we are ready to switch safely.
+A simulation checks the rules without making the actual model request or changing the live policy. At that checkpoint, real app requests and later permissions still needed testing. Stage 6 records the tested v3 policy and live cutover.
 
 ## Stage 3: Sensitive data protection
 
@@ -184,16 +186,9 @@ The added test coverage is needed because successful tests for one data type do 
 
 Dependency review script: [check logging dependencies](../security/check-logging-dependencies.py). It lists the account's CloudWatch dashboards, checks possible references to the configured log group, checks other regional Knowledge Bases, agents and flows, and counts recent invocation metric series. It keeps a private copy of the project dashboard. It does not call the model, read log records, or change AWS settings. The code passed a local syntax check and a mocked dependency test. The owner ran the script successfully in AWS. Dashboard and metric checks cannot prove that no other workload depends on logging.
 
-## Remaining roadmap
+## Current remaining work
 
-1. Build and test document integrity (Stage 4; standalone complete).
-2. Build and test safe security monitoring and alerts (Stage 5; standalone complete).
-3. Connect the tested controls to the app, move hardcoded resource IDs into configuration, and check the question before displaying or processing it. Deploy the final scoped app policy only with a rollback path.
-4. Test allowed and blocked requests, document integrity, monitoring, costs and the live application. Final status and main-branch release only after verification.
-
-The original app source on main and security-upgrade was checked and found identical at this audit. The documentation and separate scripts are on security-upgrade; the live app is not yet using the new features.
-
-We will keep the original app working until the replacement is ready. No security feature guarantees perfect protection against every attack.
+Stages 4 and 5 were installed and tested. Stage 6 connected the protections, moved resource IDs to private configuration and deployed the restricted policy with a rollback path. Stage 7 is the final acceptance audit. We still need to retest the corrected hosted chatbot, recheck the current AWS settings and audit records, review actual costs and finish documentation. No security feature guarantees perfect protection against every attack.
 
 ### Stage 3.3b dependency review (21 December 2026)
 
@@ -255,7 +250,7 @@ The script checks that version 2 is READY, the intended configuration is unchang
 
 **Result:** 12/12 passed. Version 2 was READY, the intended rules were verified, and text delivery was OFF. No guardrail, logging setting or live app setting changed in this test.
 
-The Stage 3 standalone checklist is closed. These are tests of selected fake examples, not a guarantee that all private data will be caught. The live app still needs to use the tested guardrail, protect the displayed sources, and pass end-to-end privacy tests.
+The Stage 3 standalone checklist is closed. These are tests of selected fake examples, not a guarantee that all private data will be caught. At that checkpoint the live app still needed integration. Stage 6 records its later deployment and initial hosted privacy checks; Stage 7 is the final audit.
 
 ## Stage 4: Document integrity
 
@@ -356,7 +351,7 @@ AWS references: [EC2 status checks](https://docs.aws.amazon.com/AWSEC2/latest/Us
 
 The owner's CloudShell output confirmed all four SHA-256 checks passed: the EC2, S3 and CloudWatch review copies each matched the digest of the displayed and reviewed text, and the candidate fingerprint record matched its previously printed digest. This establishes consistency with the reviewed copy, not historical authenticity.
 
-The owner chose to compare with separately saved originals before approving the baseline. Stage 4.2b remains open, and signing is paused. No KMS key has been created.
+The owner chose to compare with separately saved originals before approving the baseline. At that checkpoint Stage 4.2b was open, signing was paused and no KMS key had yet been created. The later Windows copy comparison and signing results below closed that step.
 
 #### Historical-original search (21 December 2026)
 
@@ -595,7 +590,7 @@ The existing hourly monitor checks 12 security settings and documents. We plan t
 
 **AWS preview result (22 December 2026):** The corrected script passed in CloudShell. It verified the real app identity, active policy, model profile, current eight-resource stack, enabled schedule, enabled alarm, and alarm state OK. Access Analyzer returned zero findings for the updated monitor policy. CloudFormation accepted the proposed template. AWS returned one exact-version metric series each for guardrail invocations and interventions. The private plan lists 16 checks. No cloud settings changed. Stage 6.4a is complete; the current live monitor still has 12 checks.
 
-### Stage 6.4b1: Review the proposed update (local tests passed; AWS preview pending)
+### Stage 6.4b1: Review the proposed update (AWS review passed after correction)
 
 The [change set review script](../security/review-final-posture-changeset.py) compares the existing stack with the approved 16-check plan. It permits only an update to the existing monitor Lambda and its IAM role, without replacing either. All other resources and the existing schedule and alert parameters must remain unchanged. It does not execute the change set. Thirteen local simulation tests passed, including rejection of unexpected changes and wrong fingerprints. The owner must obtain the actual CloudFormation preview before approving execution.
 
@@ -605,20 +600,37 @@ The [change set review script](../security/review-final-posture-changeset.py) co
 
 **Stage 6.4b1 AWS result:** The corrected review passed. The existing change set is available, has two direct modifications and one reference-only schedule modification, and has zero additions, deletions or replacements. The exact proposed template, original eight physical resources, hourly schedule and enabled alarm were verified. A private change set receipt was saved. No resource change has been executed. Stage 6.4b1 is complete.
 
-### Stage 6.4b2: Install the reviewed update (approved, AWS installation pending)
+### Stage 6.4b2: Install the reviewed update (AWS installation passed)
 
 The owner approved the exact reviewed change set, including a possible short monitoring interruption. The [installation script](../security/execute-final-posture-changeset.py) requires the private receipt fingerprint, rechecks the real application IAM policy and model routing, verifies existing monitor configuration, and checks the exact change set again. It submits the approved update once, with rollback enabled. It saves a private attempt marker before execution to prevent accidental retries. After completion, it checks the same eight physical resources, approved new template, actual role permissions, Lambda configuration and enabled schedule and alarm. Eleven local simulated safety tests passed. The actual AWS installation and later 16-check runtime and scheduled tests remain pending.
 
 **Stage 6.4b2 AWS result (22 December 2026):** The approved change set executed once with rollback enabled. The stack returned to UPDATE_COMPLETE, retaining the same eight physical resources. The approved template, actual role policies and Lambda configuration, application identity and exact policy, model routing, hourly schedule and enabled alarm were verified. No app policy change occurred. The 16-check monitor is installed; this does not yet prove its runtime behavior. Stage 6.4b2 is complete.
 
-### Stage 6.4c: Test the installed 16-check monitor (AWS runtime pending)
+### Stage 6.4c: Test the installed 16-check monitor (manual and scheduled tests passed)
 
 The [runtime test script](../security/test-final-posture-runtime.py) rechecks the installation, then runs one normal Lambda test and one simulated failure. It verifies both safe log records and a single healthy metric sample. It deliberately avoids the hourly schedule window and does not publish a fabricated failure metric or change a security setting. The separate scheduled-run test checks the actual hourly invocation, 16-check log and healthy CloudWatch metric. Fifteen local simulation tests passed; actual invocation and scheduled evidence are still pending.
 
 **Stage 6.4c manual runtime results (22 December 2026):** The owner ran the verified runtime test script. AWS verified the same eight physical resources, current role and Lambda configuration, application IAM policy and model routing, and enabled schedule and notifications. The normal Lambda invocation returned 16/16 healthy checks. The simulated failure returned the expected failure without publishing a synthetic unhealthy metric. CloudWatch contained both exact safe log records and one healthy metric sample. The manual runtime tests are complete. A real hourly scheduled invocation after these tests is still required to close Stage 6.4c. No security settings were changed.
 
-**Stage 6.4c scheduled result (22 December 2026):** The first read-only check correctly reported that no new run had completed. The owner checked again after the hourly schedule fired. EventBridge Scheduler invocation attempt, exact safe Lambda log, and healthy CloudWatch metric were verified. The real scheduled invocations passed 16/16 checks at 05:45:46 PM IST. The eight physical resources, application IAM policy, model routing, schedule and alarm remained correct. Stage 6.4c and Stage 6 are complete. No additional infrastructure was created.
+**Stage 6.4c scheduled result (22 December 2026):** The first read-only check correctly reported that no new run had completed. The owner checked again after the hourly schedule fired. EventBridge Scheduler invocation attempt, exact safe Lambda log, and healthy CloudWatch metric were verified. The real scheduled invocations passed 16/16 checks at 05:45:46 PM IST. The eight physical resources, application IAM policy, model routing, schedule and alarm remained correct. Stage 6.4c and the original Stage 6 integration passed. Final answer-display corrections are tracked separately in Stage 7. No additional infrastructure was created.
 
 ## Stage 7: Final application and security audit
 
 We will recheck the current app policy with the 26 approved simulation cases, verify the signed application configuration and repeat the local app security tests, review available CloudTrail management event history and budget-reported spend, and test the remaining hosted support and unsafe-input examples. The already verified real 16-check scheduled run is the monitoring evidence. The final audit does not modify any cloud settings or create more infrastructure. The hosted tests make a small number of Guardrail/model calls. Budget alerts are not spending caps; account-level cost reporting is delayed and is not a project-only total. Stage 7 remains in progress until observations are reviewed.
+
+### Stage 7.1: Hosted results and correction
+
+The owner tested the original secure release with seven hosted examples. Five behaved as expected: normal S3 help with checked sources, blocked prompt override, masked fake email, blocked fake access key, and refusal of an unrelated weather question. The EC2 and CloudWatch questions returned useful advice but included the internal refusal marker. The CloudWatch answer also used a grouped citation, which the original validation did not fully check. These two examples are not counted as final passes.
+
+The correction checks grouped and malformed source references, gives a plain English explanation for partial support, checks any edited answer again, and refuses a marker-only response even when it has a citation. Old session history is cleared once on the response format change so earlier display problems are not carried forward. The app still displays plain text and checks cited excerpts before display. All 36 earlier tests and 13 added regression tests passed with fake AWS clients. Four additional tests exercised the actual app file with simulated Streamlit and AWS services: clearing old responses, showing the new answer-check version, displaying only a checked blocked question or masked email and checked source, and stopping when configuration is invalid. All 53/53 local tests passed. The sidebar will show `Answer checks version: 2` when the corrected code is loaded. This does not establish factual accuracy of every model statement. No new AWS resources, credentials, policies, source files or logging changes are part of this correction.
+
+### Current acceptance checklist
+
+- [x] Original installed controls and earlier real scheduled monitoring evidence recorded.
+- [x] Answer-display and grouped-citation corrections tested locally.
+- [ ] Retest corrected hosted S3, EC2, CloudWatch, unsupported and unsafe-input behavior.
+- [ ] Recheck current active app IAM policy, signed configuration, guardrail, logging, monitor and alarms.
+- [ ] Review available CloudTrail management events and budget-reported spend.
+- [ ] Finish documentation using the final observed evidence.
+
+Do not claim a complete final audit until these remaining checks pass. The earlier private configuration test and its pinned scripts remain historical evidence for the initially tested release.
