@@ -344,5 +344,67 @@ class GateTests(unittest.TestCase):
         self.assertIn('"event":"answered"', output.getvalue())
 
 
+    def add_second_passage(self):
+        second = copy.deepcopy(self.retrieval.results[0])
+        second["location"]["s3Location"]["uri"] = f"s3://{BUCKET}/{KEYS[2]}"
+        second["content"]["text"] = PASSAGE[:20]
+        self.retrieval.results.append(second)
+        return second["content"]["text"]
+
+    def test_37_grouped_citations_show_both_checked_excerpts(self):
+        second = self.add_second_passage()
+        for source_group in ("[S1, S2]", "[S1,S2]", "[ S2 , S1 ]"):
+            with self.subTest(source_group=source_group):
+                self.runtime.answer = "Check the requested action. " + source_group
+                result = self.run_turn()
+                self.assertEqual(result.status, "answered")
+                self.assertEqual([item.id for item in result.sources], ["S1", "S2"])
+                self.assertIn(("OUTPUT", second), self.runtime.guards)
+
+    def test_38_unknown_id_in_group_is_rejected_even_with_valid_id(self):
+        self.runtime.answer = ANSWER + " [S1, S999]"
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_39_malformed_group_is_rejected_even_with_valid_id(self):
+        for group in ("[S1 S2]", "[S1,]", "[S1, S2", "[s1]", "[S01]", "[S1, bad]"):
+            with self.subTest(group=group):
+                self.runtime.answer = ANSWER + " " + group
+                self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_40_partial_answer_marker_is_readable_and_rechecked(self):
+        raw = ANSWER + " If the issue remains, INSUFFICIENT_EVIDENCE."
+        clean = ANSWER + " If the issue remains, the approved documents do not contain enough information."
+        self.runtime.answer = raw
+        result = self.run_turn()
+        self.assertEqual(result.status, "answered")
+        self.assertEqual(result.answer, clean)
+        self.assertIn(("OUTPUT", raw), self.runtime.guards)
+        self.assertIn(("OUTPUT", clean), self.runtime.guards)
+        self.assertEqual(len(self.runtime.models), 1)
+
+    def test_41_marker_without_citations_refuses(self):
+        self.runtime.answer = "INSUFFICIENT_EVIDENCE for this query."
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_42_cleaned_answer_guardrail_block_is_respected(self):
+        raw = ANSWER + " INSUFFICIENT_EVIDENCE"
+        clean = ANSWER + " the approved documents do not contain enough information"
+        self.runtime.answer = raw
+        self.runtime.patches["OUTPUT", clean] = blocked()
+        self.assert_not_answered(self.run_turn(), "answer_blocked")
+
+    def test_43_grouped_second_excerpt_blocked(self):
+        second = self.add_second_passage()
+        self.runtime.answer = "Check the requested action. [S1, S2]"
+        self.runtime.patches["OUTPUT", second] = blocked()
+        self.assert_not_answered(self.run_turn(), "citation_blocked")
+
+    def test_44_cleaned_answer_changed_citations_refuses(self):
+        clean = ANSWER + " the approved documents do not contain enough information"
+        self.runtime.answer = ANSWER + " INSUFFICIENT_EVIDENCE"
+        self.runtime.patches["OUTPUT", clean] = masked(clean.replace("[S1]", "[S999]"))
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+
 if __name__ == "__main__":
     unittest.main()
