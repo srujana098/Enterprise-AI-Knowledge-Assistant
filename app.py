@@ -5,7 +5,8 @@ import boto3
 import streamlit as st
 from botocore.config import Config
 
-from secure_rag import (MAX_QUESTION, SecurityStop, event_log, process, verify_settings)
+from secure_rag import (MAX_QUESTION, SecurityStop, event_log, prepare_chat_history,
+                        process, verify_settings)
 
 SETTINGS = (
     "AWS_REGION", "KNOWLEDGE_BASE_ID", "BEDROCK_GUARDRAIL_ID",
@@ -59,13 +60,10 @@ except Exception:
     st.error("Security configuration could not be verified. Please contact the owner.")
     st.stop()
 
-history_key = "secure_messages_v1"
-# Never reuse the original app's chat history, which was not security checked.
+# Never reuse unverified history or answers saved before a response-format correction.
 pin = (values["APP_INTEGRITY_MANIFEST_SHA256"], values["APP_INTEGRITY_PUBLIC_KEY_SHA256"],
        settings.guardrail_id, settings.guardrail_version, settings.model_arn, settings.threshold)
-if st.session_state.get("secure_config_pin") != pin:
-    st.session_state[history_key] = []
-    st.session_state["secure_config_pin"] = pin
+history_key = prepare_chat_history(st.session_state, pin)
 
 if st.sidebar.button("Start new conversation"):
     st.session_state[history_key] = []
