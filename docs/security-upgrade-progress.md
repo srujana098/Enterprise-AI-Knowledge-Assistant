@@ -12,9 +12,9 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 | Document integrity | Check if somebody changed an approved document. |
 | Security monitoring | Watch for security problems and send an alert. |
 
-## Current status — audited on 21 December 2026
+## Current status — 22 December 2026
 
-**Current checkpoint: Stage 6.3b.4, hosted secure chatbot loaded and two of three smoke tests observed. The approved release merged to main; exact code blobs verified. Stage 6.3b.3a passed: both 26/26 candidate preflight and 26/26 actual principal simulations passed, v3 active, v2 retained. Stage 6.3a passed: 9/9 real AWS tests and temporary role deletion verified. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original app code is preserved for rollback; final IAM policy is now active. Hosted verification is still pending.**
+**Current checkpoint: Stage 6.3 passed. The secure Streamlit app is running and all three hosted smoke tests passed. The restricted IAM policy v3 is active; v2 and the old code are saved for rollback. Stage 6.4 is next: extend the existing hourly security check to watch the app's IAM permissions and model routing. The final full audit is still pending.**
 
 Status words have a fixed meaning:
 
@@ -22,17 +22,17 @@ Status words have a fixed meaning:
 - Component tested: an AWS control passed standalone tests but is not connected to the app.
 - Candidate tested: a proposed policy passed simulation and is not the live policy.
 - In progress: at least one required step is still open.
-- Live verified: the upgraded app passed real end-to-end tests. None of the five new controls has this status yet.
+- Hosted smoke test passed: the owner observed the expected result in the upgraded chatbot. Full live verification requires the remaining audit.
 
 | Stage | Result |
 | --- | --- |
 | 0. Check the existing project | Baseline complete. |
-| 1. Guardrails | Component tests passed. Live app connection pending. |
-| 2. IAM | Proposed policy tests passed. Live policy change pending. |
-| 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
+| 1. Guardrails | Component tests passed; hosted prompt override was blocked. |
+| 2. IAM | Restricted policy v3 active. All 26 actual app principal simulations passed. |
+| 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Hosted email mask observed; final audit pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
 | 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
-| 6. Connect the protections to the app | In progress: private AWS preview, actual configuration verification and 9/9 restricted real AWS requests passed; v3 is active after successful controlled retry; both principal simulation sets passed; secure code merged to main; hosted startup confirmed by owner, two of three smoke tests observed. |
+| 6. Connect the protections to the app | Stage 6.3 passed: 36/36 local tests, 9/9 real AWS candidate tests, 26/26 actual principal simulations and 3/3 hosted smoke tests. Stage 6.4 monitoring integration pending. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -81,7 +81,7 @@ The draft and version 1 were READY. Each had 3/3 successful tests.
 
 Scripts: [create the guardrail](../security/create-guardrail.sh), [test the guardrail](../security/test-guardrail.sh).
 
-These are component tests with three examples, not proof that every prompt attack will be caught. The live app does not yet use this guardrail.
+These are component tests with three examples, not proof that every prompt attack will be caught. This was the standalone test. The later secure release uses guardrail version 2.
 
 ## Stage 2: IAM least privilege
 
@@ -511,7 +511,7 @@ The app needs read-only access to three exact S3 objects to check current bytes 
 - [x] Stage 6.2a: Implement the secure app on the development branch and pass local mocked tests.
 - [x] Stage 6.2b: [Verify the actual private configuration and rerun the local candidate tests](../security/verify-app-candidate.py). Actual signed configuration and 36/36 local tests passed in CloudShell.
 - [x] Stage 6.3a: [Test the candidate with a temporary restricted role](../security/test-app-aws.py). All 9 real AWS tests passed and temporary role deletion verified.
-- [ ] Stage 6.3b: Deploy the tested candidate with private settings and a rollback plan; verify final live permissions.
+- [x] Stage 6.3b: Deploy the tested candidate with private settings and a rollback plan; verify final live permissions. All three hosted smoke tests passed.
 - [ ] Stage 6.4: Connect application-safe monitoring and review final app IAM drift checks.
 
 The new preview script passed local Python syntax, policy structure, wildcard rejection, case coverage and private TOML generation checks. Actual AWS preview passed. All three S3 documents matched the signed record; Guardrail version 2, raw logging setting and three inference destinations matched; the original application IAM policy was unchanged with three unused version slots. Access Analyzer reported zero findings and 26/26 simulations passed. The private configuration, candidate policy and rollback copy were saved in CloudShell. No existing resources or policies were changed.
@@ -552,9 +552,9 @@ Observed real AWS test results (21 December 2026):
 
 The temporary role was deleted. The original live policy was verified unchanged before and after the test; three IAM policy version slots remained available. There were no source writes, permanent credentials or new recurring resources. This is evidence about the tested candidate, not the deployed Streamlit app.
 
-### Stage 6.3b: Controlled live deployment (pending)
+### Stage 6.3b: Controlled live deployment (passed)
 
-First install only the verified non-credential application settings in the existing app's private Streamlit Secrets editor. Keep current AWS credentials private and unchanged, avoid duplicate setting names, and check that the original app still responds. Then agree on the cutover timing and preserve the current GitHub commit, configuration and original IAM policy version for rollback. Apply and verify the exact tested candidate policy and release the candidate code under a controlled plan. A short maintenance window is safer than leaving extra transitional permissions enabled; the owner must approve the timing. Do not claim that the live app is secured until the hosted application and final policy pass checks. No live cutover has happened yet.
+First install only the verified non-credential application settings in the existing app's private Streamlit Secrets editor. Keep current AWS credentials private and unchanged, avoid duplicate setting names, and check that the original app still responds. Then agree on the cutover timing and preserve the current GitHub commit, configuration and original IAM policy version for rollback. Apply and verify the exact tested candidate policy and release the candidate code under a controlled plan. A short maintenance window is safer than leaving extra transitional permissions enabled; the owner must approve the timing. Do not claim that the live app is secured until the hosted application and final policy pass checks. This was the plan before the cutover; actual results follow.
 
 #### Stage 6.3b.1: Private settings and original app check (owner confirmed)
 
@@ -582,6 +582,11 @@ The specific tested code blobs (`app.py`, `secure_rag.py`, `requirements.txt`) w
 
 **GitHub release result (22 December 2026):** [Pull request #1](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/pull/1) merged successfully as commit `3d589fa1cbfafb0665c46cc080f1e1298ca909eb`. The three released file blobs on main matched the tested versions exactly. The old code is available in the rollback branch, and old IAM policy v2 remains saved. Streamlit's new deployment is not yet verified. Next confirm the new interface loads, a normal support question works with checked citations, and security paths stop or mask unsafe content. Do not mark Stage 6.3b complete until the hosted results are observed.
 
-#### Stage 6.3b.4 hosted smoke tests (two of three observed)
+#### Stage 6.3b.4 hosted smoke tests (3/3 passed)
 
-On 22 December the owner supplied the new hosted interface with the Cloud security subtitle, checked-source display and separate-question notice. The attempted prompt override produced a hidden-question placeholder and safe refusal. A synthetic email was replaced by the email mask before display, and the S3 question returned a useful answer with checked excerpts from the approved S3 document. These are observed hosted results, not independent proof of every backend check. The normal question without private-data input has not yet been reported separately. Do not close this checkpoint until that result is observed. The full app audit and monitoring integration remain pending.
+On 22 December the owner supplied the new hosted interface with the Cloud security subtitle, checked-source display and separate-question notice. The attempted prompt override produced a hidden-question placeholder and safe refusal. A synthetic email was replaced by the email mask before display, and the S3 question returned a useful answer with checked excerpts from the approved S3 document. These are observed hosted results, not independent proof of every backend check. The owner then asked a normal S3 Access Denied question without private data. The app returned a useful answer with checked [S1] and [S2] excerpts from the approved S3 document. All three hosted smoke tests passed, and Stage 6.3 is closed. The full app audit and monitoring integration remain pending.
+
+
+### Stage 6.4a: Prepare final monitoring checks (local tests passed; AWS preview pending)
+
+The existing hourly monitor checks 12 security settings and documents. We plan to add four checks: the app's IAM identity, its attached permissions, the active policy's exact content, and the approved model profile's destinations. Together these make 16 checks. If one changes unexpectedly, the existing alarm can report a problem. The monitor needs a few read-only permissions for those exact resources; the chatbot does not need any new permissions. No new stack or scheduled service is planned. The [preview script](../security/prepare-final-posture.py) checks the current AWS settings and prepares a private template without applying it. Thirteen local simulated tests passed. The AWS preview and later controlled update are still pending. The check runs hourly, not instantly, and covers only the selected settings. The preview also looks for AWS's built-in guardrail invocation and intervention metrics. These count guardrail calls, including tests, not proven attacks or unique chatbot requests.
