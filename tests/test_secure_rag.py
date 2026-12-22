@@ -488,5 +488,64 @@ class GateTests(unittest.TestCase):
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
 
+    def test_56_valid_grouped_advice_with_later_refusal_is_kept(self):
+        self.add_second_passage()
+        self.runtime.answer = (
+            "Check the requested action and principal. [S1, S2] "
+            "I cannot determine the exact cause without additional details.")
+        result = self.run_turn()
+        self.assertEqual(result.status, "answered")
+        self.assertEqual([source.id for source in result.sources], ["S1", "S2"])
+        self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
+
+    def test_57_refusal_before_independent_cited_advice_is_kept(self):
+        for answer in (
+            "I cannot determine the exact cause. " + ANSWER,
+            "I cannot determine the exact cause, but check the requested action and principal [S1].",
+        ):
+            with self.subTest(answer=answer):
+                self.runtime.answer = answer
+                self.assertEqual(self.run_turn().status, "answered")
+
+    def test_58_pure_refusal_with_grouped_citations_stays_blocked(self):
+        self.add_second_passage()
+        self.runtime.answer = "I cannot provide a specific answer. [S1, S2]"
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_59_generic_request_with_citation_is_not_advice(self):
+        self.runtime.answer = (
+            "I cannot determine the issue. Please provide the requested action and principal [S1].")
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_60_unrelated_cited_sentence_does_not_override_refusal(self):
+        self.runtime.answer = "I cannot answer. Go enjoy a movie [S1]."
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_61_invalid_citation_still_refuses_partial_answer(self):
+        self.runtime.answer = ANSWER + " I cannot answer other details [S999]."
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_62_still_respect_output_and_excerpt_guardrails(self):
+        self.runtime.answer = ANSWER + " I cannot determine the exact cause."
+        self.runtime.patches["OUTPUT", self.runtime.answer] = blocked()
+        self.assert_not_answered(self.run_turn(), "answer_blocked")
+        self.runtime.patches.clear()
+        self.runtime.patches["OUTPUT", PASSAGE] = blocked()
+        self.assert_not_answered(self.run_turn(), "citation_blocked")
+
+    def test_63_edited_answer_cannot_become_pure_refusal(self):
+        self.runtime.answer = ANSWER + " INSUFFICIENT EVIDENCE"
+        edited = ANSWER + " the approved documents do not contain enough information"
+        self.runtime.patches["OUTPUT", edited] = masked("I cannot provide an answer [S1].")
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_64_overlap_must_be_with_the_cited_passage(self):
+        self.add_second_passage()
+        self.runtime.answer = (
+            "I cannot determine the exact issue. Review requested action and principal [S2].")
+        # S2 is a short prefix of the fixture and contains neither action nor principal.
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+
 if __name__ == "__main__":
     unittest.main()
