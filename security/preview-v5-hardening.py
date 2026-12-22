@@ -68,6 +68,39 @@ def parse_settings(data):
     return values
 
 
+def collect_pages(operation, token_key, items_key, params, *, optional_empty=False):
+    """Follow documented API tokens without relying on SDK paginator metadata."""
+    request = dict(params)
+    seen = set()
+    items = []
+    for _ in range(100):
+        page = operation(**request)
+        require(isinstance(page, dict), "Invalid paginated API response.")
+        batch = page.get(items_key, []) if optional_empty else page.get(items_key)
+        require(isinstance(batch, list), "Invalid paginated result list.")
+        items.extend(batch)
+        token = page.get(token_key)
+        if token is None or token == "":
+            return items
+        require(isinstance(token, str) and token not in seen,
+                "Invalid or repeated pagination token; audit incomplete.")
+        seen.add(token)
+        request[token_key] = token
+    raise RuntimeError("Pagination safety bound exceeded; audit incomplete.")
+
+
+def source_access_points(s3control, account, bucket):
+    # ListAccessPoints uses upper-case NextToken.
+    return collect_pages(s3control.list_access_points, "NextToken", "AccessPointList",
+                         {"AccountId": account, "Bucket": bucket}, optional_empty=True)
+
+
+def policy_findings(analyzer, doc):
+    # ValidatePolicy uses lower-case nextToken.
+    return collect_pages(analyzer.validate_policy, "nextToken", "findings",
+                         {"policyDocument": doc, "policyType": "IDENTITY_POLICY"})
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan-dir", required=True, type=Path)
@@ -128,9 +161,7 @@ def main():
         if e.response["Error"]["Code"] != "OwnershipControlsNotFoundError":
             raise
         print("S3 bucket ownership controls: not configured; review")
-    points = client("s3control").get_paginator("list_access_points")
-    count = sum(len(page.get("AccessPointList", [])) for page in
-                points.paginate(AccountId=account, Bucket=common["Bucket"]))
+    count = len(source_access_points(client("s3control"), account, common["Bucket"]))
     print("S3 source bucket access points:", count)
     key = client("kms").describe_key(KeyId=KEY_ALIAS)["KeyMetadata"]
     print("Signing key state:", key["KeyState"])
@@ -161,11 +192,10 @@ def main():
     gr_arn = f"arn:aws:bedrock:{REGION}:{account}:guardrail/{settings.guardrail_id}"
     candidate = guarded_policy(old, gr_arn)
     doc = json.dumps(candidate, sort_keys=True, separators=(",",":"))
-    findings = []
-    for page in client("accessanalyzer").get_paginator("validate_policy").paginate(
-            policyDocument=doc, policyType="IDENTITY_POLICY"):
-        findings.extend(page["findings"])
+    findings = policy_findings(client("accessanalyzer"), doc)
     print("Candidate policy validation findings:", len(findings))
+    for finding in findings:
+        print("Finding:", finding.get("findingType", "UNKNOWN"), finding.get("issueCode", "UNKNOWN"))
     require(not findings, "Candidate policy requires review.")
     models = next(x["Resource"] for x in old["Statement"] if x["Sid"] == "InvokeModelsOnlyThroughApprovedProfile")
     test_cases = [(profile, None)] + [(m, profile) for m in models]

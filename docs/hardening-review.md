@@ -39,3 +39,9 @@ AWS advises temporary workload credentials when supported. The current private S
 ## Evidence
 
 See [security screenshot checklist](../screenshots/security/README.md). Do not present planned screenshots or local fake-service tests as cloud deployment proof.
+
+### Owner-side preview checkpoint
+
+The owner ran the checksum-verified read-only preview. The signed configuration and three current documents passed; Guardrail version 2 was ready; regional raw invocation logging was off; all four S3 public-access blocks were on; the bucket policy was not classified as public; no group ACL grants were found on the bucket or the three approved objects; and Object Ownership was BucketOwnerEnforced. These observations do not establish that every form of external sharing is absent.
+
+The preview then stopped because the CloudShell SDK did not provide a paginator for ListAccessPoints. The script now follows the documented continuation tokens directly for both access-point enumeration and policy validation. Regression tests cover empty and multi-page responses, repeat or invalid tokens, malformed findings and a complete simulated preview using the actual signed-document verification path. 78 local tests passed. Actual remaining AWS checks and the new candidate IAM simulations are pending an owner rerun. No policy activation or cloud configuration change is part of this preview.
