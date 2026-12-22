@@ -14,7 +14,7 @@ We already built an AI chatbot using AWS. Now we are adding five extra ways to p
 
 ## Current status — audited on 21 December 2026
 
-**Current checkpoint: Stage 6.3b.4, verify the hosted secure chatbot. The approved release merged to main; exact code blobs verified. Stage 6.3b.3a passed: both 26/26 candidate preflight and 26/26 actual principal simulations passed, v3 active, v2 retained. Stage 6.3a passed: 9/9 real AWS tests and temporary role deletion verified. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original app code is preserved for rollback; final IAM policy is now active. Hosted verification is still pending.**
+**Current checkpoint: Stage 6.3b.4, hosted secure chatbot loaded and two of three smoke tests observed. The approved release merged to main; exact code blobs verified. Stage 6.3b.3a passed: both 26/26 candidate preflight and 26/26 actual principal simulations passed, v3 active, v2 retained. Stage 6.3a passed: 9/9 real AWS tests and temporary role deletion verified. Stage 6.2b passed: actual signed configuration verified and 36/36 local tests passed in CloudShell. Stage 6.1 passed in AWS: 26/26 candidate policy simulations and zero Access Analyzer findings. Stage 5 standalone monitoring is complete. The original app code is preserved for rollback; final IAM policy is now active. Hosted verification is still pending.**
 
 Status words have a fixed meaning:
 
@@ -32,7 +32,7 @@ Status words have a fixed meaning:
 | 3. Private data | Standalone checks complete: version 2, 8/8 initial tests, 12/12 coverage tests and approved logging setting verified. Live app connection pending. |
 | 4. Document integrity | Standalone checks complete: signed baseline, 19/19 verification tests and 3/3 real retrieval tests passed. Live app connection pending. |
 | 5. Security monitoring | Standalone monitoring complete: hourly automation and notifications enabled; real scheduled run, SNS test, inbox receipt and recovery verified. App-specific IAM monitoring and integration pending. |
-| 6. Connect the protections to the app | In progress: private AWS preview, actual configuration verification and 9/9 restricted real AWS requests passed; v3 is active after successful controlled retry; both principal simulation sets passed; secure code merged to main; hosted app startup and tests remain pending. |
+| 6. Connect the protections to the app | In progress: private AWS preview, actual configuration verification and 9/9 restricted real AWS requests passed; v3 is active after successful controlled retry; both principal simulation sets passed; secure code merged to main; hosted startup confirmed by owner, two of three smoke tests observed. |
 | 7. Full application and security tests | Pending. |
 | 8. Final documentation | Draft documentation updated; final release pending. |
 
@@ -581,3 +581,7 @@ The [corrected retry script](../security/retry-live-policy.py) first checks the 
 The specific tested code blobs (`app.py`, `secure_rag.py`, `requirements.txt`) were checked again on the release branch against their tested versions. The original main baseline and rollback branch were checked. With the owner's prior approval and successful v3 cutover, the release pull request is ready to merge. After merging, Streamlit must finish deploying and the owner must test the hosted app. Passing the actual principal simulations is not proof that the hosted app has started or is using its private settings correctly.
 
 **GitHub release result (22 December 2026):** [Pull request #1](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/pull/1) merged successfully as commit `3d589fa1cbfafb0665c46cc080f1e1298ca909eb`. The three released file blobs on main matched the tested versions exactly. The old code is available in the rollback branch, and old IAM policy v2 remains saved. Streamlit's new deployment is not yet verified. Next confirm the new interface loads, a normal support question works with checked citations, and security paths stop or mask unsafe content. Do not mark Stage 6.3b complete until the hosted results are observed.
+
+#### Stage 6.3b.4 hosted smoke tests (two of three observed)
+
+On 22 December the owner supplied the new hosted interface with the Cloud security subtitle, checked-source display and separate-question notice. The attempted prompt override produced a hidden-question placeholder and safe refusal. A synthetic email was replaced by the email mask before display, and the S3 question returned a useful answer with checked excerpts from the approved S3 document. These are observed hosted results, not independent proof of every backend check. The normal question without private-data input has not yet been reported separately. Do not close this checkpoint until that result is observed. The full app audit and monitoring integration remain pending.
