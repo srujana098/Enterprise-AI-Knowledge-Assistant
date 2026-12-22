@@ -45,3 +45,20 @@ See [security screenshot checklist](../screenshots/security/README.md). Do not p
 The owner ran the checksum-verified read-only preview. The signed configuration and three current documents passed; Guardrail version 2 was ready; regional raw invocation logging was off; all four S3 public-access blocks were on; the bucket policy was not classified as public; no group ACL grants were found on the bucket or the three approved objects; and Object Ownership was BucketOwnerEnforced. These observations do not establish that every form of external sharing is absent.
 
 The preview then stopped because the CloudShell SDK did not provide a paginator for ListAccessPoints. The script now follows the documented continuation tokens directly for both access-point enumeration and policy validation. Regression tests cover empty and multi-page responses, repeat or invalid tokens, malformed findings and a complete simulated preview using the actual signed-document verification path. 78 local tests passed. Actual remaining AWS checks and the new candidate IAM simulations are pending an owner rerun. No policy activation or cloud configuration change is part of this preview.
+
+### Owner-side preview result — successful rerun
+
+The corrected read-only preview ran successfully. Both downloaded file checksums matched. The earlier signed-document, guardrail, regional logging, S3 public-access and ownership checks passed again.
+
+| Check | Observed result |
+| --- | --- |
+| Regional access points for the source bucket | 0 |
+| KMS signing key state | Enabled (sign/verify use also checked) |
+| Current live application IAM v3 policy | Exact approved policy matched |
+| Active application access keys | 1, age 36 days at the time of the check |
+| Proposed Guardrail-required IAM policy validation | 0 findings |
+| Proposed policy simulations | 12/12 passed |
+| Actual model requests during preview | 0 |
+| AWS configuration changes during preview | None |
+
+The owner ran the preview and shared the terminal output. This is policy simulation, not a real inference authorization test. The existing live v3 IAM policy remains the default. The new policy was saved locally for private review, not activated. The result does not prove absence of every external access path, and the remaining service-role, signing-key policy and private-grants reviews are still required. No private configuration, credential, or account identifier is published here.
