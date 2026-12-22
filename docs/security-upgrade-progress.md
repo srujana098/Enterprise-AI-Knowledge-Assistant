@@ -555,3 +555,11 @@ The temporary role was deleted. The original live policy was verified unchanged 
 ### Stage 6.3b: Controlled live deployment (pending)
 
 First install only the verified non-credential application settings in the existing app's private Streamlit Secrets editor. Keep current AWS credentials private and unchanged, avoid duplicate setting names, and check that the original app still responds. Then agree on the cutover timing and preserve the current GitHub commit, configuration and original IAM policy version for rollback. Apply and verify the exact tested candidate policy and release the candidate code under a controlled plan. A short maintenance window is safer than leaving extra transitional permissions enabled; the owner must approve the timing. Do not claim that the live app is secured until the hosted application and final policy pass checks. No live cutover has happened yet.
+
+#### Stage 6.3b.1: Private settings and original app check
+
+The owner supplied the original Streamlit chatbot's S3 troubleshooting answer and matching source on 22 December. This confirms the old app is still answering; it does not independently prove every new setting was saved. Confirm private settings were saved before activating the new policy. No credentials or private configuration are included in this repository.
+
+#### Stage 6.3b.2: Prepare policy and rollback (pending AWS readback)
+
+The [cutover preparation script](../security/prepare-live-cutover.py) verifies the approved private plan, the 9/9 real-test receipt, temporary role removal, the unchanged original app policy, the signed source, guardrail version 2, logging and model routing. It can preview without changes or create one non-default IAM policy version containing the exact tested policy. It refuses duplicate preparation and preserves the original default version for rollback. It does not activate or delete any policy version. Nine local simulated safety checks and Python syntax passed. AWS execution is pending. The hosted app will be checked after the separate approved live cutover.
