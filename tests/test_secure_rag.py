@@ -441,5 +441,52 @@ class GateTests(unittest.TestCase):
         self.assertEqual(state[rag.HISTORY_KEY], [])
 
 
+    def test_50_hosted_cloudwatch_wording_variant_and_valid_group(self):
+        self.add_second_passage()
+        self.runtime.answer = (
+            "Review metric availability and missing-data treatment [S1, S2]. "
+            "INSUFFICIENT EVIDENCE on specific steps for INSUFFICIENT_DATA.")
+        result = self.run_turn()
+        self.assertEqual(result.status, "answered")
+        self.assertIn("The approved documents do not contain enough information on specific steps", result.answer)
+        self.assertIn("INSUFFICIENT_DATA", result.answer)
+        self.assertNotIn("INSUFFICIENT EVIDENCE", result.answer)
+        self.assertEqual([source.id for source in result.sources], ["S1", "S2"])
+        self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
+
+    def test_51_marker_variants_are_checked_again(self):
+        for marker in ("INSUFFICIENT-EVIDENCE", "INSUFFICIENT  EVIDENCE",
+                       "INSUFFICIENT\nEVIDENCE", "insufficient_evidence"):
+            with self.subTest(marker=marker):
+                self.runtime.answer = ANSWER + " " + marker
+                result = self.run_turn()
+                self.assertEqual(result.status, "answered")
+                self.assertFalse(rag.REFUSAL_MARKER.search(result.answer))
+                self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
+
+    def test_52_marker_only_variants_with_citations_fail_closed(self):
+        for marker in ("INSUFFICIENT EVIDENCE", "INSUFFICIENT-EVIDENCE",
+                       "**INSUFFICIENT  EVIDENCE** [S1]"):
+            with self.subTest(marker=marker):
+                self.runtime.answer = marker
+                self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_53_spaced_marker_reintroduced_by_guardrail_refuses(self):
+        self.runtime.answer = ANSWER + " INSUFFICIENT EVIDENCE"
+        cleaned = ANSWER + " the approved documents do not contain enough information"
+        self.runtime.patches["OUTPUT", cleaned] = masked(ANSWER + " INSUFFICIENT EVIDENCE")
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+    def test_54_ordinary_lowercase_explanation_is_unchanged(self):
+        self.runtime.answer = ANSWER + " There is insufficient evidence about the exact incident."
+        self.assertEqual(self.run_turn().answer, self.runtime.answer)
+
+    def test_55_model_prompt_uses_friendly_refusal_not_internal_marker(self):
+        self.assertNotIn("INSUFFICIENT_EVIDENCE", rag.SYSTEM)
+        self.assertIn("I cannot answer from the approved documents.", rag.SYSTEM)
+        self.runtime.answer = "I cannot answer from the approved documents."
+        self.assert_not_answered(self.run_turn(), "insufficient_support")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,7 @@
 
 Built with Amazon Bedrock, Amazon S3, RAG, IAM, Python and Streamlit.
 
-> **Status:** The five security protections are installed. The first secure release passed 36 local tests, nine real AWS candidate tests and three hosted smoke tests. The restricted IAM policy passed 26 permission simulations. The hourly monitor passed 16 checks in a real scheduled run. This correction release passes 53 local tests. We still need to verify the corrected live chatbot, current AWS settings, audit records and cost.
+> **Status:** The five security protections are installed. The first secure release passed 36 local tests, nine real AWS candidate tests and three hosted smoke tests. The restricted IAM policy passed 26 permission simulations. The hourly monitor passed 16 checks in a real scheduled run. Answer checks version 2 loaded after a reboot. S3 and EC2 answers passed, and both grouped CloudWatch source excerpts appeared. A wording variant in the CloudWatch answer required one more correction. Version 3 passes 59 local tests; hosted retesting and the final AWS audit are pending.
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (the owner must invite you first) | [Security upgrade progress](docs/security-upgrade-progress.md) | [All project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
@@ -105,7 +105,7 @@ These checks show the tested examples worked. They are not a guarantee for all q
 
 ## 7. Security upgrade: five extra protections
 
-These five controls passed their earlier tests and are connected to the app. The first secure release passed three hosted smoke tests. The final audit found two answer-display problems. Their fixes passed local tests; the corrected hosted app still needs a retest.
+These five controls passed their earlier tests and are connected to the app. The first secure release passed three hosted smoke tests. The final audit found two answer-display problems. The first fixes passed local tests and were checked on the hosted app. One wording variant remained and was fixed in version 3; its hosted retest is pending.
 
 | Protection | Why we need it | Current status |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ These five controls passed their earlier tests and are connected to the app. The
 
 **What did we test?** All 36 local security tests passed for the first secure release. The temporary restricted role passed nine real AWS candidate tests: three normal support questions, a blocked prompt override, a blocked fake access key, a masked fake email, a declined unrelated question, and two denied S3 operations. The temporary role was removed. The first IAM switch was safely rolled back after an incomplete simulation. A read-only diagnosis and improved preflight followed; all 26 hypothetical tests and all 26 actual app-user simulations passed during the second switch. The original policy is preserved for rollback. Three hosted smoke tests passed: a blocked prompt override, a masked fake email with a useful answer, and a normal question with checked sources.
 
-**What did we fix during the final audit?** The previous version could show an internal message instead of plain English and miss some grouped source references. The correction checks every source ID in grouped references, refuses invalid references, replaces that internal message with simple English, checks edited answers again, and clears old session history once so old display problems do not remain. The 36 original tests, 13 added regression tests and four interface tests passed (53/53 local tests). These tests use fake AWS and Streamlit services. Look for **Answer checks version: 2** in the sidebar after deployment. The corrected hosted application still needs testing. No AWS permissions, configured services or source documents are changed by this correction.
+**What did we fix during the final audit?** The previous version could show an internal message instead of plain English and miss some grouped source references. The correction checks every source ID in grouped references, refuses invalid references, replaces that internal message with simple English, checks edited answers again, and clears old session history once so old display problems do not remain. Version 2 passed 53 local tests. After a Streamlit reboot, S3 and EC2 worked and both grouped CloudWatch sources appeared. CloudWatch still showed an uppercase wording variant, so version 3 removes the internal label from the model instructions and handles the known variants without changing the real AWS alarm state INSUFFICIENT_DATA. It clears older chat answers once. All 59 local tests passed (55 core tests and four simulated interface tests). They use fake AWS and Streamlit services. Look for **Answer checks version: 3** in the sidebar after reboot. The corrected hosted application still needs testing. No AWS permissions, configured services or source documents are changed by this correction.
 
 **Why are we reviewing logging?** Raw model logs may store full questions and answers for supported Bedrock APIs. Instead, we want to record safe events, such as "a request was blocked", without recording passwords or private messages. The logging setting applies to the region in the account. We kept the original log-query widget, added three privacy-safe metric widgets to the existing dashboard, and turned off text data delivery with the owner's approval. The existing log group and 14-day retention were preserved. Hosted prompt-block and email-mask tests passed; broader privacy checks remain part of the final audit.
 
@@ -129,7 +129,7 @@ See [the security upgrade progress and test record](docs/security-upgrade-progre
 | --- | --- |
 | `app.py` | Chatbot interface; checks content before display. |
 | `secure_rag.py` | Checks the signed documents, questions, model answers and shown sources before use. |
-| `tests/test_secure_rag.py` | 49 local security and regression tests using fake AWS responses. |
+| `tests/test_secure_rag.py` | 55 local security and regression tests using fake AWS responses. |
 | `tests/test_app_display.py` | Four local interface tests using fake Streamlit and AWS services. |
 | `requirements.txt` | Python libraries used by the app. |
 | `.gitignore` | Helps keep local files and credentials out of Git. |
@@ -183,7 +183,7 @@ Do not share real keys in a README, screenshot, code file or chat. The current h
 - The app has no formal load test or production availability guarantee.
 - The secure version uses protected configuration instead of writing AWS resource IDs into the application code.
 - AWS charges can apply. Budget alerts are not spending limits.
-- The first release passed three hosted smoke tests and all 16 scheduled monitoring checks. The correction passed 53 local tests, but its live retest and final AWS audit are pending.
+- The first release passed three hosted smoke tests and all 16 scheduled monitoring checks. The version 3 correction passed 59 local tests, but its live retest and final AWS audit are pending.
 
 ## 11. Project screenshots
 
