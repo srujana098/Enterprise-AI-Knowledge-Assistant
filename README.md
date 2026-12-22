@@ -1,6 +1,6 @@
 # Enterprise AI Knowledge Assistant
 
-**A secure AI chatbot that helps people solve common AWS problems.**
+**An AI chatbot with cloud security checks that helps people solve common AWS problems.**
 
 [Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (ask the owner for access) · [Security test record](docs/security-upgrade-progress.md) · [Project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
@@ -72,6 +72,7 @@ Think of these protections as five different safety checks. No single one can ca
 | KMS | Sign the approved document record. |
 | Lambda and EventBridge Scheduler | Run the automatic hourly checks. |
 | CloudWatch and SNS | Show monitoring results and send alert emails. |
+| CloudTrail | Review records of AWS management changes. |
 | AWS Budgets | Warn about spending. |
 | Python, Boto3 and Streamlit | Connect AWS services and show the chatbot. |
 | GitHub | Store code and documentation. |
@@ -82,7 +83,7 @@ The project uses `us-east-1` and the approved Nova Micro cross-region inference 
 
 **Latest owner-observed verification: 22 December 2026.**
 
-The app uses Answer Checks Version 4. The five protections are installed and tested. The final CloudTrail history review is still pending.
+The app uses Answer Checks Version 4. All five protections are installed and tested. The final read-only verification of the project passed.
 
 | Test | Observed result |
 | --- | --- |
@@ -97,6 +98,8 @@ The app uses Answer Checks Version 4. The five protections are installed and tes
 | Live app IAM permission simulations | 26/26 passed, including the final recheck. |
 | Automatic hourly monitor | 16/16 healthy checks; latest verified run at 8:45 PM IST. |
 | SNS alert | Test email received and alarm recovery observed earlier. |
+| Signed configuration and three current S3 documents | Configuration verified; 3/3 documents matched. |
+| CloudTrail management event history | Expected types of recent successful events found and reviewed. |
 
 The app had some answer-display issues during testing. I corrected the citation checks and how the app handles partly supported answers, then repeated the tests. The original IAM policy and code were saved for rollback.
 
@@ -128,7 +131,7 @@ The hosted app uses Streamlit Community Cloud (Python 3.12, branch `main`, file 
 - It knows only the three approved sample documents.
 - AI can still make mistakes and security filters can miss attacks. Checked citations do not prove every statement is correct.
 - Private demo access is not separate document access for each employee. The hosted app uses a restricted IAM user; temporary credentials would be better when supported.
-- The hourly monitor checks selected settings. It does not fix them automatically or detect every incident.
+- The hourly monitor checks selected settings. It does not fix them automatically or detect every incident. CloudTrail event history is a management activity record, not a record of every data access.
 - This is a small portfolio project. It has not had a production load test or an independent security audit.
 - AWS charges can apply even when budget alerts are set. Billing reports can be delayed.
 
