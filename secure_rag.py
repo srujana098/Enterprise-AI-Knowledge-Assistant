@@ -330,6 +330,125 @@ def prepare_chat_history(state, config_pin):
     return HISTORY_KEY
 
 
+
+
+
+def unique_document_position(document, passage):
+    """Locate unique, exact text without altering formatting."""
+    text = normalized(passage)
+
+    if not text:
+        return None
+
+    # Reject ambiguity even across whitespace variants.
+    doc = " " + normalized(document) + " "
+    needle = " " + text + " "
+    match = doc.find(needle)
+
+    if match < 0:
+        return None
+
+    if doc.find(needle, match + 1) >= 0:
+        return None
+
+    # Use original character positions for rendering.
+    start = document.find(passage)
+
+    if start < 0:
+        return None
+
+    if document.find(passage, start + 1) >= 0:
+        return None
+
+    end = start + len(passage)
+
+    if start and not (
+        document[start-1].isspace()
+        or passage[0].isspace()
+    ):
+        return None
+
+    if end < len(document) and not (
+        document[end].isspace()
+        or passage[-1].isspace()
+    ):
+        return None
+
+    return start, end
+
+
+def position_checked_answer(sources, origins, texts):
+    """Merge confirmed overlaps; retain complete citation evidence."""
+    groups = []
+
+    for source in sources:
+        origin = origins.get(source.id)
+        position = None
+        uri = None
+
+        if origin is not None:
+            uri, raw = origin
+
+            # Never reconstruct masked or modified passages.
+            if source.excerpt == raw and uri in texts:
+                position = unique_document_position(
+                    texts[uri], raw
+                )
+
+        current = {
+            "ids": [source.id],
+            "text": source.excerpt,
+            "uri": uri,
+            "position": position
+        }
+
+        if groups and position is not None:
+            previous = groups[-1]
+            old = previous["position"]
+
+            if (
+                old is not None
+                and previous["uri"] == uri
+                and max(old[0], position[0])
+                    < min(old[1], position[1])
+            ):
+                a, b = old
+                c, d = position
+
+                left = previous["text"]
+                right = source.excerpt
+
+                start = min(a, c)
+                end = max(b, d)
+
+                # Construct the union using only checked text.
+                if a <= c:
+                    merged = left
+                    if d > b:
+                        merged += right[b-c:]
+                else:
+                    merged = right
+                    if b > d:
+                        merged += left[d-a:]
+
+                # Verify the union against the signed document.
+                expected = texts[uri][start:end]
+
+                if merged == expected:
+                    previous["text"] = merged
+                    previous["position"] = (start, end)
+                    previous["ids"].append(source.id)
+                    continue
+
+        groups.append(current)
+
+    return "\n\n".join(
+        " ".join(f"[{sid}]" for sid in group["ids"])
+        + " " + group["text"]
+        for group in groups
+    )
+
+
 def process(question: str, settings: Settings, runtime, retrieval_client, s3,
             emit: Callable[[str], None] = event_log) -> Turn:
     """Run all checks before returning anything for display or session storage."""
@@ -368,10 +487,17 @@ def process(question: str, settings: Settings, runtime, retrieval_client, s3,
             excerpt = guard_text(runtime, settings, clean, "OUTPUT",
                                  "citation_blocked", "citation_masked", emit)
             displayed.append(Source(sid, name, excerpt))
+        origins = {
+            f"S{index}": (uri, passage)
+            for index, (uri, passage)
+            in enumerate(passages, 1)
+        }
+        if not displayed:
+            return insufficient()
         # The answer consists only of fixed UI text and the checked source passages.
         # No model-generated claim or model-supplied citation is rendered.
-        answer = "Relevant advice from the approved support documents:\n\n" + "\n\n".join(
-            f"[{item.id}] {item.excerpt}" for item in displayed)
+        answer = "Relevant advice from the approved support documents:\n\n" + position_checked_answer(
+            displayed, origins, texts)
         final_answer = guard_text(runtime, settings, answer, "OUTPUT",
                                   "answer_blocked", "answer_masked", emit)
         require(final_answer == answer, "answer_blocked")
