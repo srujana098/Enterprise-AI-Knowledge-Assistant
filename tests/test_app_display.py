@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import secure_rag as rag
+import rate_limit
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
 
@@ -38,7 +39,8 @@ class AppDisplayTests(unittest.TestCase):
         with patch.dict(sys.modules, modules), patch.dict(os.environ, {}, clear=True), \
                 patch.object(rag, "verify_settings", return_value=self.settings, side_effect=error), \
                 patch.object(rag, "process", return_value=turn) as process, \
-                patch.object(rag, "event_log"):
+                patch.object(rag, "event_log"), \
+                patch.object(rate_limit, "REQUEST_BUDGET", rate_limit.RequestBudget()):
             if invalid:
                 with self.assertRaises(Stopped):
                     runpy.run_path(str(APP))

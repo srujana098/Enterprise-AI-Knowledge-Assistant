@@ -4,6 +4,7 @@ import os
 import boto3
 import streamlit as st
 from botocore.config import Config
+from rate_limit import REQUEST_BUDGET
 
 from secure_rag import (MAX_QUESTION, RESPONSE_SCHEMA_VERSION, SecurityStop, event_log, prepare_chat_history,
                         process, verify_settings)
@@ -42,7 +43,7 @@ st.set_page_config(page_title="Enterprise AI Knowledge Assistant", page_icon="�
 st.title("🤖 Enterprise AI Knowledge Assistant")
 st.caption("Amazon Bedrock · RAG · Cloud security")
 st.info("Ask about the three approved AWS support documents. The assistant checks "
-        "questions, document integrity, answers and source excerpts. It gives advice; "
+        "questions, document integrity, source selections and source excerpts. It gives advice; "
         "it cannot change AWS resources.")
 
 # Verify protected configuration before rendering chat history or accepting input.
@@ -68,6 +69,7 @@ history_key = prepare_chat_history(st.session_state, pin)
 if st.sidebar.button("Start new conversation"):
     st.session_state[history_key] = []
     st.rerun()
+st.sidebar.caption("Private demo: up to 3 requests per minute and 30 per day per running server.")
 st.sidebar.caption(f"Answer checks version: {RESPONSE_SCHEMA_VERSION}")
 st.sidebar.caption("Each question is checked separately. Previous messages are not sent to the model.")
 
@@ -76,22 +78,27 @@ for message in st.session_state.get(history_key, []):
 
 question = st.chat_input("Ask about your AWS support documents...", max_chars=MAX_QUESTION)
 if question:
-    with st.spinner("Checking your question, documents and answer..."):
-        try:
-            client_settings = Config(connect_timeout=5, read_timeout=90,
-                                     retries={"max_attempts": 1, "mode": "standard"})
-            runtime = boto3.client("bedrock-runtime", region_name=settings.region, config=client_settings)
-            retrieval = boto3.client("bedrock-agent-runtime", region_name=settings.region, config=client_settings)
-            s3 = boto3.client("s3", region_name=settings.region, config=client_settings)
-            turn = process(question, settings, runtime, retrieval, s3)
-        except Exception:
-            event_log("security_check_error")
-            st.error("The assistant could not complete its security checks. Please try again later.")
-        else:
-            # Store and render only the checked result. Never store the raw input.
-            user = {"role": "user", "content": turn.question}
-            assistant = {"role": "assistant", "content": turn.answer, "sources": [
-                {"id": s.id, "name": s.name, "excerpt": s.excerpt} for s in turn.sources]}
-            st.session_state[history_key] = (st.session_state[history_key] + [user, assistant])[-24:]
-            render_message(user)
-            render_message(assistant)
+    with REQUEST_BUDGET.reserve() as permitted:
+        if not permitted:
+            event_log("rate_limited")
+            st.warning("Demo request limit reached or another request is running. Please try later.")
+            st.stop()
+        with st.spinner("Checking your question, documents and answer..."):
+            try:
+                client_settings = Config(connect_timeout=5, read_timeout=90,
+                                         retries={"total_max_attempts": 1, "mode": "standard"})
+                runtime = boto3.client("bedrock-runtime", region_name=settings.region, config=client_settings)
+                retrieval = boto3.client("bedrock-agent-runtime", region_name=settings.region, config=client_settings)
+                s3 = boto3.client("s3", region_name=settings.region, config=client_settings)
+                turn = process(question, settings, runtime, retrieval, s3)
+            except Exception:
+                event_log("security_check_error")
+                st.error("The assistant could not complete its security checks. Please try again later.")
+            else:
+                # Store and render only the checked result. Never store the raw input.
+                user = {"role": "user", "content": turn.question}
+                assistant = {"role": "assistant", "content": turn.answer, "sources": [
+                    {"id": s.id, "name": s.name, "excerpt": s.excerpt} for s in turn.sources]}
+                st.session_state[history_key] = (st.session_state[history_key] + [user, assistant])[-24:]
+                render_message(user)
+                render_message(assistant)
