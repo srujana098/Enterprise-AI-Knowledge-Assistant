@@ -26,6 +26,7 @@ jobs:
       - name: Install project dependencies
         run: |
           python -m venv "$RUNNER_TEMP/app-env"
+          "$RUNNER_TEMP/app-env/bin/python" -m pip install pip==26.3.1
           "$RUNNER_TEMP/app-env/bin/python" -m pip install -r requirements.txt
       - name: Check dependency compatibility
         run: |
@@ -39,5 +40,6 @@ jobs:
       - name: Audit actual dependencies against known advisories
         run: |
           python -m venv "$RUNNER_TEMP/audit-env"
+          "$RUNNER_TEMP/audit-env/bin/python" -m pip install pip==26.3.1
           "$RUNNER_TEMP/audit-env/bin/python" -m pip install pip-audit==2.10.0
           "$RUNNER_TEMP/audit-env/bin/python" security/verify-pillow-snapshot.py audit --inventory "$RUNNER_TEMP/app-inventory.json"
