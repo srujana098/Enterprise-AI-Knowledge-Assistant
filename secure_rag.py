@@ -334,47 +334,31 @@ def prepare_chat_history(state, config_pin):
 
 
 def unique_document_position(document, passage):
-    """Locate unique, exact text without altering formatting."""
-    text = normalized(passage)
+    """Locate unique whole-token matches in the signed document."""
+    import re
 
-    if not text:
+    tokens = list(re.finditer(r"\S+", document))
+    wanted = passage.split()
+
+    if not wanted:
         return None
 
-    # Reject ambiguity even across whitespace variants.
-    doc = " " + normalized(document) + " "
-    needle = " " + text + " "
-    match = doc.find(needle)
+    words = [token.group() for token in tokens]
+    match = None
 
-    if match < 0:
-        return None
+    for i in range(len(tokens) - len(wanted) + 1):
+        if words[i:i + len(wanted)] != wanted:
+            continue
 
-    if doc.find(needle, match + 1) >= 0:
-        return None
+        if match is not None:
+            return None
 
-    # Use original character positions for rendering.
-    start = document.find(passage)
+        match = (
+            tokens[i].start(),
+            tokens[i + len(wanted) - 1].end()
+        )
 
-    if start < 0:
-        return None
-
-    if document.find(passage, start + 1) >= 0:
-        return None
-
-    end = start + len(passage)
-
-    if start and not (
-        document[start-1].isspace()
-        or passage[0].isspace()
-    ):
-        return None
-
-    if end < len(document) and not (
-        document[end].isspace()
-        or passage[-1].isspace()
-    ):
-        return None
-
-    return start, end
+    return match
 
 
 def position_checked_answer(sources, origins, texts):
@@ -415,26 +399,22 @@ def position_checked_answer(sources, origins, texts):
                 a, b = old
                 c, d = position
 
-                left = previous["text"]
-                right = source.excerpt
-
                 start = min(a, c)
                 end = max(b, d)
 
-                # Construct the union using only checked text.
-                if a <= c:
-                    merged = left
-                    if d > b:
-                        merged += right[b-c:]
-                else:
-                    merged = right
-                    if b > d:
-                        merged += left[d-a:]
+                document = texts[uri]
 
-                # Verify the union against the signed document.
-                expected = texts[uri][start:end]
+                left = document[a:b]
+                right = document[c:d]
 
-                if merged == expected:
+                # Both ranges must correspond to checked evidence.
+                if (
+                    normalized(left)
+                    == normalized(previous["text"])
+                    and normalized(right)
+                    == normalized(source.excerpt)
+                ):
+                    merged = document[start:end]
                     previous["text"] = merged
                     previous["position"] = (start, end)
                     previous["ids"].append(source.id)
