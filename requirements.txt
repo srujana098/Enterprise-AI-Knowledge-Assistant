@@ -19,7 +19,7 @@ narwhals==2.28.0
 numpy==2.5.4
 packaging==26.3
 pandas==3.1.1
-pillow==13.0.0
+pillow @ git+https://github.com/python-pillow/Pillow.git@745939afe952f2a7478f269653fea5fdf534346e
 protobuf==7.36.2
 pyarrow==26.0.1
 pydeck==0.9.3
