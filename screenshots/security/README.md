@@ -30,3 +30,9 @@ Actual owner-provided CloudShell screenshot of the read-only preview: signed con
 ![Version 5 real restricted-role security tests — 11 of 11 passed](25-v5-restricted-role-tests.png)
 
 Actual owner-provided CloudShell evidence of 11/11 real AWS checks, including missing/wrong Guardrail denial, normal support questions, blocked inputs, and temporary role deletion. Cropped to show only the result lines, omitting private local paths and unrelated browser/terminal UI. Version 5 is still a candidate; the current application IAM policy remains v3.
+
+## Collected evidence — 23 December 2026
+
+![Version 5 read-only monitor preview — 20 of 21 checks](26-v5-monitoring-preview.png)
+
+Actual owner-provided CloudShell screenshot. Twenty checks passed; the only mismatch is expected because the older v3 application IAM policy is still active. IAM Access Analyzer reported zero findings for the proposed monitoring policy. The 21-check monitor is a preview, not a live deployment. No AWS resources or application settings changed. Local paths and the template fingerprint are removed; the test results are unchanged.
