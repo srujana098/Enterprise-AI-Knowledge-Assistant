@@ -1,5 +1,6 @@
 """Enterprise AI Knowledge Assistant — secure RAG development version."""
 import os
+from request_limiter import allow_request
 
 import boto3
 import streamlit as st
@@ -75,11 +76,14 @@ for message in st.session_state.get(history_key, []):
     render_message(message)
 
 question = st.chat_input("Ask about your AWS support documents...", max_chars=MAX_QUESTION)
-if question:
+if question and not allow_request(st.session_state):
+    event_log("rate_limited")
+    st.warning("Request limit reached. Please try again later.")
+elif question:
     with st.spinner("Checking your question, documents and answer..."):
         try:
             client_settings = Config(connect_timeout=5, read_timeout=90,
-                                     retries={"max_attempts": 1, "mode": "standard"})
+                                     retries={"total_max_attempts": 1, "mode": "standard"})
             runtime = boto3.client("bedrock-runtime", region_name=settings.region, config=client_settings)
             retrieval = boto3.client("bedrock-agent-runtime", region_name=settings.region, config=client_settings)
             s3 = boto3.client("s3", region_name=settings.region, config=client_settings)

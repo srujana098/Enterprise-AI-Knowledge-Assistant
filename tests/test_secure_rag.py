@@ -19,7 +19,7 @@ MODEL = f"arn:aws:bedrock:us-east-1:{ACCOUNT}:inference-profile/{rag.PROFILE}"
 Q = "How do I fix S3 Access Denied?"
 EMAIL = "person@example.test"
 PASSAGE = "Check the requested action and the principal."
-ANSWER = "Check the requested action and principal. [S1]"
+ANSWER = "Relevant advice from the approved support documents:\n\n[S1] " + PASSAGE
 DOCUMENTS = {
     name: (PASSAGE + " " * (size - len(PASSAGE))).encode()
     for name, size in rag.EXPECTED.items()
@@ -98,7 +98,7 @@ class FakeRuntime:
         self.guards = []
         self.models = []
         self.patches = {}
-        self.answer = ANSWER
+        self.answer = json.dumps(["S1"])
         self.stop = "end_turn"
 
     def apply_guardrail(self, **kwargs):
@@ -238,12 +238,10 @@ class GateTests(unittest.TestCase):
         self.assert_not_answered(self.run_turn(), "answer_blocked")
 
     def test_18_answer_masked(self):
-        raw = ANSWER + " " + EMAIL
-        safe = ANSWER + " {EMAIL}"
-        self.runtime.answer = raw
-        self.runtime.patches["OUTPUT", raw] = masked(safe)
+        self.runtime.patches["OUTPUT", ANSWER] = masked(
+            ANSWER + " {EMAIL}")
         result = self.run_turn()
-        self.assertEqual(result.answer, safe)
+        self.assert_not_answered(result, "answer_blocked")
         self.assertNotIn(EMAIL, result.answer)
 
     def test_19_citation_blocked(self):
@@ -353,13 +351,17 @@ class GateTests(unittest.TestCase):
 
     def test_37_grouped_citations_show_both_checked_excerpts(self):
         second = self.add_second_passage()
-        for source_group in ("[S1, S2]", "[S1,S2]", "[ S2 , S1 ]"):
-            with self.subTest(source_group=source_group):
-                self.runtime.answer = "Check the requested action. " + source_group
+        for ids in (["S1", "S2"], ["S2", "S1"]):
+            with self.subTest(ids=ids):
+                self.runtime.answer = json.dumps(ids)
                 result = self.run_turn()
                 self.assertEqual(result.status, "answered")
-                self.assertEqual([item.id for item in result.sources], ["S1", "S2"])
-                self.assertIn(("OUTPUT", second), self.runtime.guards)
+                self.assertEqual(
+                    [item.id for item in result.sources], ids)
+                self.assertIn(("OUTPUT", second),
+                              self.runtime.guards)
+                self.assertIn(("OUTPUT", result.answer),
+                              self.runtime.guards)
 
     def test_38_unknown_id_in_group_is_rejected_even_with_valid_id(self):
         self.runtime.answer = ANSWER + " [S1, S999]"
@@ -372,30 +374,23 @@ class GateTests(unittest.TestCase):
                 self.assert_not_answered(self.run_turn(), "insufficient_support")
 
     def test_40_partial_answer_marker_is_readable_and_rechecked(self):
-        raw = ANSWER + " If the issue remains, INSUFFICIENT_EVIDENCE."
-        clean = ANSWER + " If the issue remains, the approved documents do not contain enough information."
-        self.runtime.answer = raw
+        self.runtime.answer = ANSWER + " INSUFFICIENT_EVIDENCE"
         result = self.run_turn()
-        self.assertEqual(result.status, "answered")
-        self.assertEqual(result.answer, clean)
-        self.assertIn(("OUTPUT", raw), self.runtime.guards)
-        self.assertIn(("OUTPUT", clean), self.runtime.guards)
-        self.assertEqual(len(self.runtime.models), 1)
+        self.assert_not_answered(result, "insufficient_support")
+        self.assertNotIn("INSUFFICIENT_EVIDENCE", result.answer)
 
     def test_41_marker_without_citations_refuses(self):
         self.runtime.answer = "INSUFFICIENT_EVIDENCE for this query."
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
     def test_42_cleaned_answer_guardrail_block_is_respected(self):
-        raw = ANSWER + " INSUFFICIENT_EVIDENCE"
-        clean = ANSWER + " the approved documents do not contain enough information"
-        self.runtime.answer = raw
-        self.runtime.patches["OUTPUT", clean] = blocked()
+        self.runtime.patches["OUTPUT", ANSWER] = blocked()
         self.assert_not_answered(self.run_turn(), "answer_blocked")
+        self.assertIn(("OUTPUT", ANSWER), self.runtime.guards)
 
     def test_43_grouped_second_excerpt_blocked(self):
         second = self.add_second_passage()
-        self.runtime.answer = "Check the requested action. [S1, S2]"
+        self.runtime.answer = json.dumps(["S1", "S2"])
         self.runtime.patches["OUTPUT", second] = blocked()
         self.assert_not_answered(self.run_turn(), "citation_blocked")
 
@@ -419,11 +414,9 @@ class GateTests(unittest.TestCase):
                 self.assert_not_answered(self.run_turn(), "insufficient_support")
 
     def test_47_initial_marker_is_readable_without_losing_citation(self):
-        self.runtime.answer = "INSUFFICIENT_EVIDENCE for that part. " + ANSWER
-        result = self.run_turn()
-        self.assertEqual(result.status, "answered")
-        self.assertTrue(result.answer.startswith("The approved documents"))
-        self.assertEqual([source.id for source in result.sources], ["S1"])
+        self.runtime.answer = "INSUFFICIENT_EVIDENCE " + ANSWER
+        self.assert_not_answered(
+            self.run_turn(), "insufficient_support")
 
     def test_48_pre_release_chat_history_is_cleared(self):
         config_pin = ("manifest", "key", "guardrail", "2", "model", 0.5)
@@ -443,26 +436,23 @@ class GateTests(unittest.TestCase):
 
     def test_50_hosted_cloudwatch_wording_variant_and_valid_group(self):
         self.add_second_passage()
-        self.runtime.answer = (
-            "Review metric availability and missing-data treatment [S1, S2]. "
-            "INSUFFICIENT EVIDENCE on specific steps for INSUFFICIENT_DATA.")
+        self.runtime.answer = json.dumps(["S1", "S2"])
         result = self.run_turn()
         self.assertEqual(result.status, "answered")
-        self.assertIn("The approved documents do not contain enough information on specific steps", result.answer)
-        self.assertIn("INSUFFICIENT_DATA", result.answer)
-        self.assertNotIn("INSUFFICIENT EVIDENCE", result.answer)
-        self.assertEqual([source.id for source in result.sources], ["S1", "S2"])
-        self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
+        self.assertEqual(
+            [s.id for s in result.sources], ["S1", "S2"])
+        self.assertIn(("OUTPUT", result.answer),
+                      self.runtime.guards)
 
     def test_51_marker_variants_are_checked_again(self):
-        for marker in ("INSUFFICIENT-EVIDENCE", "INSUFFICIENT  EVIDENCE",
-                       "INSUFFICIENT\nEVIDENCE", "insufficient_evidence"):
+        for marker in ("INSUFFICIENT-EVIDENCE",
+                       "INSUFFICIENT  EVIDENCE",
+                       "INSUFFICIENT\\nEVIDENCE",
+                       "insufficient_evidence"):
             with self.subTest(marker=marker):
-                self.runtime.answer = ANSWER + " " + marker
-                result = self.run_turn()
-                self.assertEqual(result.status, "answered")
-                self.assertFalse(rag.REFUSAL_MARKER.search(result.answer))
-                self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
+                self.runtime.answer = '["S1"] ' + marker
+                self.assert_not_answered(
+                    self.run_turn(), "insufficient_support")
 
     def test_52_marker_only_variants_with_citations_fail_closed(self):
         for marker in ("INSUFFICIENT EVIDENCE", "INSUFFICIENT-EVIDENCE",
@@ -478,34 +468,39 @@ class GateTests(unittest.TestCase):
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
     def test_54_ordinary_lowercase_explanation_is_unchanged(self):
-        self.runtime.answer = ANSWER + " There is insufficient evidence about the exact incident."
-        self.assertEqual(self.run_turn().answer, self.runtime.answer)
+        self.runtime.answer = (
+            '["S1"] There is insufficient evidence.')
+        self.assert_not_answered(
+            self.run_turn(), "insufficient_support")
 
     def test_55_model_prompt_uses_friendly_refusal_not_internal_marker(self):
-        self.assertNotIn("INSUFFICIENT_EVIDENCE", rag.SYSTEM)
-        self.assertIn("I cannot answer from the approved documents.", rag.SYSTEM)
-        self.runtime.answer = "I cannot answer from the approved documents."
-        self.assert_not_answered(self.run_turn(), "insufficient_support")
+        self.assertIn("Return []", rag.SYSTEM)
+        self.assertIn("JSON array", rag.SYSTEM)
+        self.runtime.answer = "[]"
+        result = self.run_turn()
+        self.assert_not_answered(result, "insufficient_support")
+        self.assertEqual(result.answer, rag.NO_SUPPORT)
 
 
     def test_56_valid_grouped_advice_with_later_refusal_is_kept(self):
         self.add_second_passage()
-        self.runtime.answer = (
-            "Check the requested action and principal. [S1, S2] "
-            "I cannot determine the exact cause without additional details.")
+        self.runtime.answer = '["S1", "S2"]'
         result = self.run_turn()
         self.assertEqual(result.status, "answered")
-        self.assertEqual([source.id for source in result.sources], ["S1", "S2"])
-        self.assertIn(("OUTPUT", result.answer), self.runtime.guards)
+        self.assertEqual(
+            [s.id for s in result.sources], ["S1", "S2"])
+        self.assertIn(("OUTPUT", result.answer),
+                      self.runtime.guards)
 
     def test_57_refusal_before_independent_cited_advice_is_kept(self):
         for answer in (
-            "I cannot determine the exact cause. " + ANSWER,
-            "I cannot determine the exact cause, but check the requested action and principal [S1].",
+            'I cannot determine the cause. ["S1"]',
+            '["S1"] I cannot determine the cause.',
         ):
             with self.subTest(answer=answer):
                 self.runtime.answer = answer
-                self.assertEqual(self.run_turn().status, "answered")
+                self.assert_not_answered(
+                    self.run_turn(), "insufficient_support")
 
     def test_58_pure_refusal_with_grouped_citations_stays_blocked(self):
         self.add_second_passage()
@@ -526,7 +521,7 @@ class GateTests(unittest.TestCase):
         self.assert_not_answered(self.run_turn(), "insufficient_support")
 
     def test_62_still_respect_output_and_excerpt_guardrails(self):
-        self.runtime.answer = ANSWER + " I cannot determine the exact cause."
+        self.runtime.answer = '["S1"]'
         self.runtime.patches["OUTPUT", self.runtime.answer] = blocked()
         self.assert_not_answered(self.run_turn(), "answer_blocked")
         self.runtime.patches.clear()
