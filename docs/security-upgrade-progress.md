@@ -687,3 +687,19 @@ See [AWS CloudTrail event history](https://docs.aws.amazon.com/awscloudtrail/lat
 The final simplified README explains the problem, the architecture, the five protections, test results, setup, limits, and original screenshots. This record preserves the staged evidence, including the earlier bugs and their corrections. The documentation changes are separate from application code and AWS infrastructure.
 
 **Closure:** The planned portfolio implementation and verification are complete based on the owner-shared evidence and repository tests. All five controls are operational in the tested scenarios. The results do not establish production readiness, exhaustive attack coverage, independent certification, or a final AWS bill. The hourly monitor and notifications remain enabled; monitoring is not automatic remediation.
+
+
+## Version 5 upgrade evidence — 24 December 2026
+
+The closure above applies to the earlier Version 4 checkpoint only. The Version 5 upgrade has a separate four-phase acceptance plan.
+
+| Area | Recorded evidence | Scope |
+| --- | --- | --- |
+| Application corrections | 117/117 local regression tests; three hosted AWS troubleshooting questions checked by the owner | Version 5 normal-answer behavior, not full attack acceptance |
+| IAM and AWS hardening | Mandatory Guardrail policy, S3 account public access block, external access analyzer, signing-key review and inactive deployment key cleanup | Owner-run configuration checks and permission simulations |
+| Monitoring | 25/25 healthy checks in manual and scheduled runs; alarm recovery observed | Selected configuration checks, not continuous incident detection |
+| Repository CI | [Candidate run](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/runs/51635136428): 117 tests passed; configured Bandit scan passed; dependency scan failed | Workflow not merged; Pillow advisory GHSA-rr9w-vmjp-9cg9 remains open |
+| Repository privacy | 22 current screenshots retained, 11 redacted; historical revisions retained | Not a full historical sanitization |
+| Script organization | [32-script index](../security/README.md) published; original script paths preserved | Static documentation checks only |
+
+Phases 1 and 2 have passed their recorded gates. Phase 3 remains in progress. Phase 4 and the three additional project-wide audits are pending. Fresh CloudTrail and budget review, live attack and tampering acceptance, and alert delivery verification remain outstanding. No new screenshot captures or independent runtime tests are claimed by this documentation update.
