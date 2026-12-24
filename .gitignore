@@ -13,3 +13,6 @@ __pycache__/
 *.key
 
 .DS_Store
+
+# Private application security configuration
+app-security-secrets.toml
