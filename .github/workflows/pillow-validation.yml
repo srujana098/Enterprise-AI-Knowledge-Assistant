@@ -25,6 +25,10 @@ jobs:
           assert p.count("pillow==13.0.0\n") == 1
           Path("/tmp/candidate-requirements.txt").write_text(p.replace("pillow==13.0.0\n", "Pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08\n"))
           PY
+      - name: Install Pillow build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libjpeg-dev zlib1g-dev
       - name: Install candidate
         run: python -m pip install -r /tmp/candidate-requirements.txt
       - name: Verify dependency consistency and provenance
@@ -58,7 +62,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: /tmp/scanners/bin/python -m bandit app.py secure_rag.py request_limiter.py -ll -ii
       - name: Scan actual candidate environment
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: |
           python -m pip freeze --exclude pip --exclude setuptools --exclude wheel > /tmp/installed.txt
           /tmp/scanners/bin/python -m pip_audit -r /tmp/installed.txt
