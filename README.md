@@ -2,7 +2,7 @@
 
 **An AI chatbot with cloud security checks that helps people solve common AWS problems.**
 
-[Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (ask the owner for access) · [Security test record](docs/security-upgrade-progress.md) · [Project screenshots](screenshots/SCREENSHOT_INDEX.md)
+[Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (ask the owner for access) · [Security test record](docs/security-upgrade-progress.md) · [Security tools](security/README.md) · [Project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
 ## 1. Why did I build this?
 
@@ -34,7 +34,7 @@ flowchart TD
     B -->|Verified| C[Find useful text with Bedrock Knowledge Base]
     B -->|Failed| X
     C --> D[Check retrieved text against approved files]
-    D -->|Safe and relevant| E[Nova Micro selects approved source IDs]
+    D -->|Verified candidate passages| E[Nova Micro selects approved source IDs]
     D -->|Unsafe or not enough evidence| X
     E --> F[Build answer from verified excerpts and check output]
     F -->|Pass| G[Show answer and sources]
@@ -85,6 +85,8 @@ The project uses `us-east-1` and the approved Nova Micro cross-region inference 
 
 Latest recorded Version 5 results: 117/117 local tests passed, three normal live troubleshooting questions verified, and 25/25 hourly monitoring checks healthy. Final acceptance testing is pending. The table below preserves earlier Version 4 evidence.
 
+**Automated checks (24 December 2026):** [Candidate CI run](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/runs/51635136428) passed all 117 regression tests and the configured Bandit scan. Dependency scanning failed on Pillow 13.0.0 (GHSA-rr9w-vmjp-9cg9). DEP-001 remains open; the workflow is not yet merged and the project does not claim a clean dependency scan.
+
 **Historical owner-observed verification: 22 December 2026.**
 
 At that earlier checkpoint, the app used Answer Checks Version 4. All five protections were installed and tested, and the read-only verification passed.
@@ -111,7 +113,7 @@ These are results from specific test cases, not proof that every possible attack
 
 ## 7. How to run it
 
-The code is in `app.py` and `secure_rag.py`. Tests are in `tests/`. The scripts inside `security/` help set up and verify the five protections.
+The code is in `app.py` and `secure_rag.py`. Tests are in `tests/`. The [security tool index](security/README.md) explains all 32 scripts. Some are historical or can change live AWS settings. Do not run them as a batch.
 
 To run your own instance, you need an AWS account, the AWS CLI, Python 3.12, an existing Bedrock Knowledge Base, a guardrail, the approved model profile, a signed document record, and the restricted app policy.
 
@@ -133,6 +135,8 @@ The hosted app uses Streamlit Community Cloud (Python 3.12, branch `main`, file 
 ## 8. What are its limits?
 
 - It knows only the three approved sample documents.
+- Request rate limits are local to the running app process, not a distributed quota.
+- Historical GitHub revisions may retain earlier screenshot details; current screenshots have been redacted.
 - AI can still make mistakes and security filters can miss attacks. Checked citations do not prove every statement is correct.
 - Private demo access is not separate document access for each employee. The hosted app uses a restricted IAM user; temporary credentials would be better when supported.
 - The hourly monitor checks selected settings. It does not fix them automatically or detect every incident. CloudTrail event history is a management activity record, not a record of every data access.
@@ -156,7 +160,7 @@ These screenshots show the original build, before the security upgrade.
 
 | Knowledge Base | Chatbot answer |
 | --- | --- |
-| ![Knowledge Base ready](screenshots/06-bedrock-knowledge-base-ready.webp) | ![EC2 answer](screenshots/13-streamlit-ec2-troubleshooting-answer.webp) |
+| ![Knowledge Base ready](screenshots/06-bedrock-knowledge-base-ready.webp) | ![Earlier chatbot answer](screenshots/13-streamlit-ec2-troubleshooting-answer.webp) |
 
 | Source excerpts | Earlier monitoring dashboard |
 | --- | --- |
