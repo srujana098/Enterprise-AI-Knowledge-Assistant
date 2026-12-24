@@ -34,19 +34,19 @@ flowchart TD
     B -->|Verified| C[Find useful text with Bedrock Knowledge Base]
     B -->|Failed| X
     C --> D[Check retrieved text against approved files]
-    D -->|Safe and relevant| E[Nova Micro writes an answer]
+    D -->|Safe and relevant| E[Nova Micro selects approved source IDs]
     D -->|Unsafe or not enough evidence| X
-    E --> F[Check answer and source excerpts]
+    E --> F[Build answer from verified excerpts and check output]
     F -->|Pass| G[Show answer and sources]
     F -->|Fail| X
     I[IAM restricted app permissions] -. limits access .-> C
     I -. limits access .-> E
-    S[EventBridge Scheduler: hourly] --> L[Lambda: 16 security checks]
+    S[EventBridge Scheduler: hourly] --> L[Lambda: 25 security checks]
     L --> W[CloudWatch health metric and alarm]
     W --> N[SNS email alert]
 ```
 
-**RAG** means Retrieval-Augmented Generation. The AI looks up information first, then writes an answer using what it found.
+**RAG** means Retrieval-Augmented Generation. The AI looks up information first. In Version 5, the model selects source IDs and the application builds the answer from checked excerpts, merging verified overlapping passages.
 
 ## 4. Five security protections
 
@@ -56,7 +56,7 @@ flowchart TD
 | The app has access to more AWS services than it needs. | IAM least privilege | Allow the approved Knowledge Base and model profile; deny extra permissions. |
 | Private information may be shown or logged. | Sensitive data protection | Mask a detected email address and block a detected AWS access key. Raw model text logging is off in the project region. |
 | A support document may be changed without approval. | Document integrity | Compare its SHA-256 fingerprint with the record signed using AWS KMS. Stop if the current file does not match. |
-| A cloud setting may become unsafe later. | Automated security monitoring | Check 16 settings or resource conditions every hour and send an email alert when the alarm detects a problem. |
+| A cloud setting may become unsafe later. | Automated security monitoring | Check 25 settings or resource conditions every hour and send an email alert when the alarm detects a problem. |
 
 Think of these protections as five different safety checks. No single one can catch every problem.
 
@@ -66,7 +66,7 @@ Think of these protections as five different safety checks. No single one can ca
 | --- | --- |
 | S3 and S3 Vectors | Store source documents and searchable vectors. |
 | Bedrock Knowledge Bases | Find useful document passages. |
-| Amazon Nova Micro | Write answers. |
+| Amazon Nova Micro | Select relevant approved source IDs. |
 | Bedrock Guardrails | Check unsafe requests and sensitive data. |
 | IAM and IAM Access Analyzer | Limit and review permissions. |
 | KMS | Sign the approved document record. |
@@ -81,9 +81,13 @@ The project uses `us-east-1` and the approved Nova Micro cross-region inference 
 
 ## 6. What did I test?
 
-**Latest owner-observed verification: 22 December 2026.**
+**Current implementation: Version 5. Phase 3 repository security and documentation work is in progress (24 December 2026).**
 
-The app uses Answer Checks Version 4. All five protections are installed and tested. The final read-only verification of the project passed.
+Latest recorded Version 5 results: 117/117 local tests passed, three normal live troubleshooting questions verified, and 25/25 hourly monitoring checks healthy. Final acceptance testing is pending. The table below preserves earlier Version 4 evidence.
+
+**Historical owner-observed verification: 22 December 2026.**
+
+At that earlier checkpoint, the app used Answer Checks Version 4. All five protections were installed and tested, and the read-only verification passed.
 
 | Test | Observed result |
 | --- | --- |
@@ -135,7 +139,18 @@ The hosted app uses Streamlit Community Cloud (Python 3.12, branch `main`, file 
 - This is a small portfolio project. It has not had a production load test or an independent security audit.
 - AWS charges can apply even when budget alerts are set. Billing reports can be delayed.
 
-## 9. Screenshots
+## 9. Current upgrade status
+
+| Phase | Status |
+| --- | --- |
+| Application bug fixes | Completed |
+| AWS security hardening | Completed |
+| GitHub security and documentation | In progress |
+| Final acceptance testing | Pending |
+
+Phase 3 covers screenshot privacy and historical exposure assessment, automated tests, dependency scanning, safe script organization, updated architecture and documentation, evidence and profile links, and final functionality, security and regression audits. Existing approved screenshots and project history are being preserved. No production history rewrite is planned without a separate security decision.
+
+## 10. Screenshots
 
 These screenshots show the original build, before the security upgrade.
 
