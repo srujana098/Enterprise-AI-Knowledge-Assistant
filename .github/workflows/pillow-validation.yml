@@ -65,4 +65,12 @@ jobs:
         if: ${{ success() }}
         run: |
           python -m pip freeze --exclude pip --exclude setuptools --exclude wheel > /tmp/installed.txt
-          /tmp/scanners/bin/python -m pip_audit -r /tmp/installed.txt
+          /tmp/scanners/bin/python -m pip_audit -r /tmp/installed.txt --format json --output /tmp/audit.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('/tmp/audit.json').read_text())
+          skipped = [d['name'] for d in report['dependencies'] if d.get('skip_reason')]
+          if skipped:
+              raise SystemExit('Incomplete dependency audit: ' + ', '.join(skipped))
+          PY
