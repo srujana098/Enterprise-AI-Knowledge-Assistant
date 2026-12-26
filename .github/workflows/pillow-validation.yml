@@ -74,3 +74,58 @@ jobs:
           if skipped:
               raise SystemExit('Incomplete dependency audit: ' + ', '.join(skipped))
           PY
+
+  osv-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check advisory coverage by package version and exact source commit
+        run: |
+          python3 - <<'PY'
+          import json
+          import urllib.request
+
+          advisory = "GHSA-rr9w-vmjp-9cg9"
+          cve = "CVE-2026-137940"
+          cases = {
+              "released vulnerable version": {"package": {"name": "pillow", "ecosystem": "PyPI"}, "version": "13.0.0"},
+              "released vulnerable commit": {"commit": "293218ad059d994baf1777d882911bed6a49704a"},
+              "pre-fix parent commit": {"commit": "fe7bdd483f5d229003a9d98b32e9ce96a99f16fa"},
+              "patched candidate commit": {"commit": "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08"},
+              "candidate development version": {"package": {"name": "pillow", "ecosystem": "PyPI"}, "version": "13.1.0.dev0"},
+          }
+
+          results = {}
+          for label, query in cases.items():
+              records = []
+              while True:
+                  request = urllib.request.Request(
+                      "https://api.osv.dev/v1/query",
+                      data=json.dumps(query).encode(),
+                      headers={"Content-Type": "application/json"},
+                  )
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      payload = json.load(response)
+                  records.extend(payload.get("vulns", []))
+                  token = payload.get("next_page_token")
+                  if not token:
+                      break
+                  query = {**query, "page_token": token}
+              active = [v for v in records if not v.get("withdrawn")]
+              ids = {i for v in active for i in [v["id"], *v.get("aliases", [])]}
+              results[label] = (ids, len(active))
+              print(label, "advisories:", sorted(ids), flush=True)
+
+          failures = []
+          for label in ("released vulnerable version", "released vulnerable commit", "pre-fix parent commit"):
+              if not ({advisory, cve} & results[label][0]):
+                  failures.append(f"Known-vulnerable positive control not detected: {label}")
+          for label in ("patched candidate commit", "candidate development version"):
+              if results[label][1]:
+                  failures.append(f"Candidate has reported vulnerabilities: {label}")
+          if failures:
+              raise SystemExit("\n".join(failures))
+          print("OSV positive controls and candidate queries passed; separate full environment audit still required.")
+          PY
