@@ -6,7 +6,7 @@ import boto3
 import streamlit as st
 from botocore.config import Config
 
-from secure_rag import (MAX_QUESTION, RESPONSE_SCHEMA_VERSION, SecurityStop, event_log, prepare_chat_history,
+from secure_rag import (MAX_QUESTION, NO_SUPPORT, RESPONSE_SCHEMA_VERSION, SecurityStop, event_log, prepare_chat_history,
                         process, verify_settings)
 
 SETTINGS = (
@@ -32,6 +32,11 @@ def render_message(message):
     # Plain text prevents rendering model/user-supplied links or remote images.
     with st.chat_message(message["role"]):
         st.text(message["content"])
+        if message["role"] == "assistant" and message["content"] == NO_SUPPORT:
+            st.caption("Try one of these questions about the available guides.")
+            st.text("Why can't I connect to my EC2 instance?\n"
+                    "How do I fix an S3 Access Denied error?\n"
+                    "How do I investigate a CloudWatch alarm?")
         if message.get("sources"):
             with st.expander("View checked source excerpts"):
                 for source in message["sources"]:
