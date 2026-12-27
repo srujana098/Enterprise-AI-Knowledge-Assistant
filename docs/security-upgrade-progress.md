@@ -1,5 +1,19 @@
 # Security upgrade progress
 
+## Version 5 review on 27 December 2026
+
+| Check | Observation |
+| --- | --- |
+| Private Streamlit demo | The sidebar showed answer checks version 5. Each of the three questions in the [README](../README.md#2-what-can-i-ask) returned excerpts from the matching support guide. Two S3 citations referred to different parts of one file. |
+| Out-of-scope request | The assistant declined a weather question. |
+| Privacy and relevance | The chat masked the example email. The more specific SSH connectivity question was declined with and without the email. Its cause remains undetermined. The three new screenshots are retained privately. |
+| [Candidate 9c711c3](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/runs/51998178065) | 121 regression tests passed and the configured Bandit scan passed. The full dependency job failed with one finding in 43 packages, zero skipped. DEP-001 remains open. |
+| Monitoring | The last recorded 25-check result is from 24 December. A chatbot answer about CloudWatch does not verify the monitor. |
+
+The candidate shows example questions after insufficient support. The diagnostic changes distinguish no qualifying passage from no valid source selection. Neither changes the relevance threshold or sends an automatic retry. Test the deployed revision again before signing off. The [workflow history](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/workflows/security-checks.yml) records subsequent runs.
+
+## Earlier Version 4 record
+
 We built an AWS chatbot and added five ways to protect it. The five controls have been installed and tested. The final audit found issues in answer display. Version 4 corrected the tested cases and passed the hosted retest. The final read-only review of the private signed configuration, current documents, and available CloudTrail management history passed. The portfolio scope is complete.
 
 ## What did we add?

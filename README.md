@@ -1,16 +1,14 @@
 # Enterprise AI Knowledge Assistant
 
-**An AI chatbot with cloud security checks that helps people solve common AWS problems.**
+**Private AWS troubleshooting assistant using Amazon Bedrock and verified source documents.**
 
-[Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (ask the owner for access) · [Security test record](docs/security-upgrade-progress.md) · [Security tools](security/README.md) · [Project screenshots](screenshots/SCREENSHOT_INDEX.md)
+[Private live demo](https://enterprise-ai-knowledge-assistant-jprjlvxltm25xan2mctpjq.streamlit.app/) (ask the owner for access) · [Version 5 evidence](docs/security-upgrade-progress.md#version-5-review-on-27-december-2026) · [Security tools](security/README.md) · [Project screenshots](screenshots/SCREENSHOT_INDEX.md)
 
 ## 1. Why did I build this?
 
 A cloud engineer may have many support notes. Finding the right answer takes time.
 
-This chatbot reads the notes, finds useful information, and explains it. It also shows where the information came from.
-
-I first built the chatbot using Amazon Bedrock and RAG. Then I learned about AI and cloud security risks and added five protections.
+I built a chatbot that retrieves relevant passages, checks them against approved S3 files and shows the source alongside each answer.
 
 The chatbot gives advice. It cannot change AWS resources.
 
@@ -39,7 +37,8 @@ flowchart TD
     E --> F[Build answer from verified excerpts and check output]
     F -->|Pass| G[Show answer and sources]
     F -->|Fail| X
-    I[IAM restricted app permissions] -. limits access .-> C
+    I[IAM restricted app permissions] -. limits access .-> B
+    I -. limits access .-> C
     I -. limits access .-> E
     S[EventBridge Scheduler: hourly] --> L[Lambda: 25 security checks]
     L --> W[CloudWatch health metric and alarm]
@@ -54,7 +53,7 @@ flowchart TD
 | --- | --- | --- |
 | Someone tries to make the AI ignore its rules. | Bedrock Guardrails | Block the tested fake instruction override. |
 | The app has access to more AWS services than it needs. | IAM least privilege | Allow the approved Knowledge Base and model profile; deny extra permissions. |
-| Private information may be shown or logged. | Sensitive data protection | Mask a detected email address and block a detected AWS access key. Raw model text logging is off in the project region. |
+| Private information may be shown or logged. | Sensitive data protection | Mask a detected email address and block a detected AWS access key. The last recorded regional configuration check found raw model text logging disabled. |
 | A support document may be changed without approval. | Document integrity | Compare its SHA-256 fingerprint with the record signed using AWS KMS. Stop if the current file does not match. |
 | A cloud setting may become unsafe later. | Automated security monitoring | Check 25 settings or resource conditions every hour and send an email alert when the alarm detects a problem. |
 
@@ -81,13 +80,13 @@ The project uses `us-east-1` and the approved Nova Micro cross-region inference 
 
 ## 6. What did I test?
 
-**Current implementation: Version 5. Phase 3 repository security and documentation work is in progress (24 December 2026).**
+**Version 5 · 27 December 2026**
 
-Latest recorded Version 5 results: 117/117 local tests passed, three normal live troubleshooting questions verified, and 25/25 hourly monitoring checks healthy. Final acceptance testing is pending. The table below preserves earlier Version 4 evidence.
+The hosted demo answered the three examples above and declined a weather question. The app masked a test email. A more specific EC2 SSH question was declined with and without the email. See the [dated evidence and limits](docs/security-upgrade-progress.md#version-5-review-on-27-december-2026).
 
-**Automated checks (24 December 2026):** [Candidate CI run](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/runs/51635136428) passed all 117 regression tests and the configured Bandit scan. Dependency scanning failed on Pillow 13.0.0 (GHSA-rr9w-vmjp-9cg9). DEP-001 remains open; the workflow is not yet merged and the project does not claim a clean dependency scan.
+[Candidate 9c711c3](https://github.com/srujana098/Enterprise-AI-Knowledge-Assistant/actions/runs/51998178065) passed 121 offline tests and the configured Bandit scan. The dependency scan checked 43 packages and found one open Pillow advisory (DEP-001). The last recorded healthy 25-check monitor run was on 24 December. Final acceptance is pending.
 
-**Historical owner-observed verification: 22 December 2026.**
+**Earlier owner verification on 22 December 2026**
 
 At that earlier checkpoint, the app used Answer Checks Version 4. All five protections were installed and tested, and the read-only verification passed.
 
@@ -112,6 +111,8 @@ The app had some answer-display issues during testing. I corrected the citation 
 These are results from specific test cases, not proof that every possible attack or error is blocked. The [detailed test record](docs/security-upgrade-progress.md) explains the changes and evidence.
 
 ## 7. How to run it
+
+For offline tests from the repository root, use Python 3.12 in a virtual environment with the project dependencies installed. Run `python -m unittest discover -s tests -v`. The tests use simulated services and do not need AWS credentials.
 
 The code is in `app.py` and `secure_rag.py`. Tests are in `tests/`. The [security tool index](security/README.md) explains all 32 scripts. Some are historical or can change live AWS settings. Do not run them as a batch.
 

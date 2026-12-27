@@ -66,6 +66,7 @@ EVENTS = frozenset({
     "source_masked", "answer_blocked", "answer_masked", "citation_blocked",
     "citation_masked", "insufficient_support", "answered", "security_check_error",
     "configuration_error", "rate_limited",
+    "no_qualifying_passage", "no_valid_selection",
 })
 
 
@@ -449,6 +450,7 @@ def process(question: str, settings: Settings, runtime, retrieval_client, s3,
             retrievalConfiguration={"vectorSearchConfiguration": {"numberOfResults": RESULT_COUNT}})
         passages = verified_passages(retrieval, texts, settings.threshold)
         if not passages:
+            emit("no_qualifying_passage")
             return insufficient()
         sources = []
         for index, (uri, passage) in enumerate(passages, 1):
@@ -458,6 +460,7 @@ def process(question: str, settings: Settings, runtime, retrieval_client, s3,
         answer = guard_text(runtime, settings, answer, "OUTPUT", "answer_blocked", "answer_masked", emit)
         selected = checked_selection(answer, {x[0] for x in sources})
         if not selected:
+            emit("no_valid_selection")
             return insufficient()
         by_id = {sid: (name, clean) for sid, name, clean in sources}
         displayed = []

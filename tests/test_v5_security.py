@@ -25,6 +25,32 @@ class V5SecurityTests(unittest.TestCase):
             self.events.append
         )
 
+    def test_low_relevance_diagnostic_without_model_call(self):
+        self.retrieval.results[0]["score"] = self.settings.threshold - 0.01
+        result = self.turn()
+        self.assertEqual(result.answer, rag.NO_SUPPORT)
+        self.assertFalse(self.runtime.models)
+        self.assertEqual(self.events, ["no_qualifying_passage", "insufficient_support"])
+
+    def test_empty_or_invalid_selection_diagnostic(self):
+        for value in ("[]", '["S9"]', "invalid"):
+            with self.subTest(value=value):
+                self.events.clear()
+                self.runtime.answer = value
+                result = self.turn()
+                self.assertEqual(result.answer, rag.NO_SUPPORT)
+                self.assertFalse(result.sources)
+                self.assertEqual(self.events, ["no_valid_selection", "insufficient_support"])
+
+    def test_diagnostic_logs_have_only_fixed_labels(self):
+        with patch("builtins.print") as output:
+            for label in ("no_qualifying_passage", "no_valid_selection", Q):
+                rag.event_log(label)
+        self.assertEqual([json.loads(c.args[0]) for c in output.call_args_list], [
+            {"component": "secure_rag", "event": name} for name in
+            ("no_qualifying_passage", "no_valid_selection", "security_check_error")
+        ])
+
     def test_duplicate_retrieval_results(self):
         original = self.retrieval.results[0]
         self.retrieval.results = [
